@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <!-- Antigravity keeps its conversations in SQLite; nothing else reads it. -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>

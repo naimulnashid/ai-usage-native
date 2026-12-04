@@ -29,10 +29,10 @@
     <!-- The components, not the Microsoft.WindowsAppSDK meta-package: that also
          pulls in the AI, ML and Search components (onnxruntime, DirectML), which
          this app never calls and which more than doubled the build. -->
-    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.3.9" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.3.12" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.1.9" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.1.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.0" />
     <!-- The tray icon. The core package, not H.NotifyIcon.WinUI: that one
          depends on the 1.x Windows App SDK meta-package, which conflicts with
          the 2.x components above. -->
@@ -40,7 +40,7 @@
     <!-- Every SVG (project logos, agent marks, the app icon) is drawn through
          Svg.Skia rather than WinUI's SvgImageSource, which supports only a
          subset of SVG and fails silently on the rest. -->
-    <PackageReference Include="Svg.Skia" Version="5.2.3" />
+    <PackageReference Include="Svg.Skia" Version="5.2.4" />
   </ItemGroup>
 
   <ItemGroup>
