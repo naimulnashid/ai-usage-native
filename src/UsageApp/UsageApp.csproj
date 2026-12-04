@@ -40,7 +40,7 @@
     <!-- Every SVG (project logos, agent marks, the app icon) is drawn through
          Svg.Skia rather than WinUI's SvgImageSource, which supports only a
          subset of SVG and fails silently on the rest. -->
-    <PackageReference Include="Svg.Skia" Version="5.2.4" />
+    <PackageReference Include="Svg.Skia" Version="5.2.5" />
   </ItemGroup>
 
   <ItemGroup>
