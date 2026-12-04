@@ -57,12 +57,6 @@ public sealed record ProviderMeta
     public required string SessionTip { get; init; }
     public required string SubagentNoun { get; init; }
 
-    /// <summary>How Daily combined spend marks a day well above trend: red for Claude Code, the agent's own accent for the others.</summary>
-    public required string SpikeNote { get; init; }
-
-    /// <summary>True when spikes are drawn in the warning red; false draws them in the bright accent.</summary>
-    public bool SpikeInWarning => Id == ProviderId.Claude;
-
     /// <summary>Accent colour and its heat-map ramp (step 0 is "no activity").</summary>
     public required string Accent { get; init; }
     public required string AccentBright { get; init; }
@@ -96,7 +90,6 @@ public static class Providers
         MessageTip = "One per billed API response. Claude Code writes the same message to disk several times (streaming updates, and replays when a session is resumed); those copies are collapsed here.",
         SessionTip = "Every transcript file found, including subagent transcripts nested under a session. The Claude Code app counts only top-level sessions.",
         SubagentNoun = "subagent",
-        SpikeNote = "Days marked in red sit well above trend.",
         Accent = "#D97757",
         AccentBright = "#F08A66",
         HeatRamp = ["#161318", "#9D4224", "#BE4F2B", "#D3603B", "#D97757", "#E39981"],
@@ -121,7 +114,6 @@ public static class Providers
         MessageTip = "One per billed API request. Codex reports a running total after each turn and sometimes repeats the last reading; repeats contribute nothing here.",
         SessionTip = "Every rollout file found, including the auto-review threads Codex spawns to check its own actions. Those are billed separately and are counted here.",
         SubagentNoun = "auto-review",
-        SpikeNote = "Days marked with a dot sit well above trend.",
         Accent = "#10A37F",
         AccentBright = "#1FC79C",
         HeatRamp = ["#131817", "#0A6B53", "#0D8165", "#0E9372", "#10A37F", "#13C197"],
@@ -152,7 +144,6 @@ public static class Providers
         MessageTip = "One per model request Antigravity recorded. A conversation kept by both the current app and the older IDE build is counted once.",
         SessionTip = "Every conversation found, including the research subagents Antigravity starts, which are stored as conversations of their own and billed separately.",
         SubagentNoun = "subagent",
-        SpikeNote = "Days marked with a dot sit well above trend.",
         Accent = "#4285F4",
         AccentBright = "#6A9FF6",
         HeatRamp = ["#13151A", "#163F83", "#1C50A6", "#2261C9", "#4285F4", "#6A9FF6"],
@@ -185,7 +176,6 @@ public static class Providers
         MessageTip = "Claude Code's messages plus Codex's and Antigravity's requests: one per billed API response, each de-duplicated as on its agent's own page.",
         SessionTip = "Every transcript, rollout and conversation the three agents keep, subagents and auto-review threads included.",
         SubagentNoun = "subagent",
-        SpikeNote = "Days marked with a dot sit well above trend.",
         Accent = "#9479F0",
         AccentBright = "#AE98F5",
         HeatRamp = ["#151419", "#4A3394", "#5C40B8", "#7356DD", "#9479F0", "#AE98F5"],

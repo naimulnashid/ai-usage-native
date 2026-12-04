@@ -22,8 +22,11 @@ const isLight = () => {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const fmtDay = (d) => `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
-const fmtDayLong = (d) => `${WEEKDAYS[d.getUTCDay()]}, ${fmtDay(d)}, ${d.getUTCFullYear()}`;
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** The app's worded dates: "19 Aug" on an axis, "Wednesday, 19 August 2026" in a tooltip. */
+const fmtDay = (d) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+const fmtDayLong = (d) => `${WEEKDAYS_LONG[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS_LONG[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 
 function usd(v) {
   if (v >= 1000) return '$' + v.toLocaleString('en-US', { maximumFractionDigits: 0 });
@@ -41,10 +44,9 @@ function duration(sec) {
   if (h === 0) return `${m}m`;
   return `${h}h ${m}m`;
 }
+/** 24-hour, as everywhere: 15 is "15:00". */
 function hour(h) {
-  const am = h < 12 ? 'AM' : 'PM';
-  const v = h % 12 === 0 ? 12 : h % 12;
-  return `${v} ${am}`;
+  return `${String(h).padStart(2, '0')}:00`;
 }
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -357,11 +359,11 @@ function drawHead(d) {
   countUp(document.querySelectorAll('#v-head [data-count]'));
 }
 
-/** The app's MarkSpikes: above mean + 1.6 sd, and above 1.5x the mean. */
+/** The app's above-trend rule (Onyx's): over 3.5 times the mean of the days shown, with three days to compare. */
 function spikes(values) {
+  if (values.length < 3) return values.map(() => false);
   const mean = values.reduce((s, v) => s + v, 0) / values.length;
-  const sd = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length);
-  return values.map((v) => v > mean + 1.6 * sd && v > mean * 1.5);
+  return values.map((v) => v > 3.5 * mean);
 }
 
 function drawSpend(d) {
@@ -375,7 +377,7 @@ function drawSpend(d) {
   const y = (v) => H - B - ((H - B - T) * v) / top;
   const line = curve(days.map((dd, i) => [x(i), y(dd.combined.cost)]));
   const area = `${line}L${x(days.length - 1)},${y(0)}L${x(0)},${y(0)}Z`;
-  const dots = days.map((dd, i) => (marks[i] ? `<circle cx="${x(i)}" cy="${y(dd.combined.cost)}" r="4.5" fill="var(--spike)" class="fade"/>` : '')).join('');
+  const dots = days.map((dd, i) => (marks[i] ? `<circle cx="${x(i)}" cy="${y(dd.combined.cost)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" class="fade"/>` : '')).join('');
   const largest = d.projects[0];
   document.getElementById('v-spend').innerHTML =
     `<div class="chart-top"><div class="callout"><span class="callout-label">Largest project</span><span class="callout-name">${esc(largest.name)}</span> <span class="callout-value">${usd(largest.cost)}</span></div></div>
@@ -386,7 +388,7 @@ function drawSpend(d) {
       ${yAxis(ticks, L, W - R, y, (v) => '$' + v.toFixed(v < 10 && v % 1 ? 1 : 0))}
       <path d="${area}" fill="url(#g-spend)" class="fade"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" class="fade"/>
       ${dots}${xDates(days, x, H - 6, 10)}
-      ${hitStrips(days, x, T, H - B - T, (dd, i) => `<b>${fmtDayLong(dd.date)}</b><span style="color:${marks[i] ? 'var(--spike)' : 'var(--accent-bright)'};font-weight:650;font-size:15px">${usd(dd.combined.cost)}</span>${marks[i] ? ' <small>well above trend</small>' : ''}`)}
+      ${hitStrips(days, x, T, H - B - T, (dd, i) => `<b>${fmtDayLong(dd.date)}</b><span style="color:var(--accent-bright);font-weight:650;font-size:15px">${usd(dd.combined.cost)}</span>${marks[i] ? ' <small>above trend</small>' : ''}`)}
     </svg>`;
 }
 
@@ -451,7 +453,6 @@ function drawCards(d) {
 let heatExpanded = false;
 function drawHeat(d) {
   const ramp = d.cfg.ramp[isLight() ? 'light' : 'dark'];
-  document.getElementById('heat-word').textContent = isLight() ? 'Darker' : 'Brighter';
   const byTime = new Map(d.all.map((x) => [x.date.getTime(), x.combined.cost]));
   const max = Math.max(...d.all.map((x) => x.combined.cost));
   const level = (v) => (v <= 0 ? 0 : Math.min(5, 1 + Math.floor((v / max) * 5)));
@@ -516,7 +517,7 @@ function drawProjects(d) {
   const top = inRange.slice(0, 8);
   const rest = inRange.slice(8);
   const series = top.map(({ p }) => ({ name: p.name, color: p.color, vals: days.map((x) => x.projects.get(p.name) ?? 0) }));
-  if (rest.length) series.push({ name: 'Other', color: isLight() ? '#8C909B' : '#5D5D68', vals: days.map((x) => rest.reduce((s, r) => s + (x.projects.get(r.p.name) ?? 0), 0)) });
+  if (rest.length) series.push({ name: 'Others', color: 'var(--series-other)', vals: days.map((x) => rest.reduce((s, r) => s + (x.projects.get(r.p.name) ?? 0), 0)) });
   const totals = days.map((_, i) => series.reduce((s, se) => s + se.vals[i], 0));
   const ticks = niceTicks(Math.max(...totals));
   const x = (i) => L + ((W - L - R) * i) / Math.max(1, days.length - 1);
@@ -542,7 +543,7 @@ function drawProjects(d) {
         .sort((a, b) => b[1] - a[1]).map(([se, v]) => tipRow(se.color, se.name, usd(v))).join('') || 'No usage')}
     </svg>`;
   document.getElementById('v-proj-legend').innerHTML = series.map((se) =>
-    `<span><i style="background:${se.color}"></i>${se.name === 'Other' ? '' : `<span class="logo">${initials(se.name)}</span>`}${esc(se.name)}</span>`).join('');
+    `<span><i style="background:${se.color}"></i>${se.name === 'Others' ? '' : `<span class="logo">${initials(se.name)}</span>`}${esc(se.name)}</span>`).join('');
 }
 
 let stackMode = 'tokens';
@@ -837,7 +838,7 @@ function drawDaily(d) {
       const f = share * (0.85 + rnd() * 0.3);
       const vals = codex ? [count(Math.max(1, c.msgs * f)), tokens(c.input * f), tokens(c.output * f), tokens(c.read * f), duration(c.runtime * f)]
         : [count(Math.max(1, c.msgs * f)), tokens(c.input * f), tokens(c.output * f), tokens((c.w5 + c.w1) * f), tokens(c.read * f), duration(c.runtime * f)];
-      body += `<tr><td class="dim">${k === 0 ? fmtDayLong(day.date) : ''}</td><td><span class="mcell"><i style="background:${modelColor(m)}"></i>${esc(m.id)}</span></td>
+      body += `<tr><td class="dim">${k === 0 ? day.date.toISOString().slice(0, 10) : ''}</td><td><span class="mcell"><i style="background:${modelColor(m)}"></i>${esc(m.id)}</span></td>
         ${vals.map((v) => `<td class="num">${v}</td>`).join('')}<td class="num cost">${usd(c.cost * f)}</td></tr>`;
     });
   });
@@ -851,11 +852,11 @@ function drawTray() {
   document.getElementById('v-tray').innerHTML = `
     <div class="tray-col"><span class="tray-cap">Hover</span>
       <div class="tooltip-mock">AI Usage${Object.keys(AGENTS).map((k) => `<br>${AGENTS[k].label} today: ${usd(today(k))}`).join('')}</div>
-      <div class="taskbar"><span>⌃</span><span class="sel"><img src="favicon.svg" alt="AI Usage tray icon"></span><span>ENG</span><span>9:41 PM</span></div></div>
+      <div class="taskbar"><span>⌃</span><span class="sel"><img src="favicon.svg" alt="AI Usage tray icon"></span><span>ENG</span><span>21:41</span></div></div>
     <div class="tray-col"><span class="tray-cap">Right-click</span>
       <div class="menu menu-static">
         <div>Open AI Usage</div><div>Refresh now</div><hr>
-        <div>✓ Start at login</div><div>✓ Refresh when transcripts change</div><hr>
+        <div>✓ Start at login</div><div>✓ Refresh when new data lands</div><hr>
         <div>Exit</div>
       </div></div>`;
 }

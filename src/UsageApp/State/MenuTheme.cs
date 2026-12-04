@@ -11,7 +11,7 @@ public static class MenuTheme
 {
     // Undocumented uxtheme ordinals, stable since Windows 10 1903, which
     // Explorer and Notepad++ use for the same job: no public API themes a
-    // Win32 menu.
+    // Win32 menu. Lifted unchanged from Data Usage Native (first verified in AI Usage Native).
     [DllImport("uxtheme.dll", EntryPoint = "#133")]
     private static extern bool AllowDarkModeForWindow(IntPtr hwnd, bool allow);
 
@@ -20,6 +20,14 @@ public static class MenuTheme
 
     [DllImport("uxtheme.dll", EntryPoint = "#136")]
     private static extern void FlushMenuThemes();
+
+    /// <summary>Whether a theme choice means light, reading Windows' app mode for "system".</summary>
+    public static bool IsLight(string choice, global::Windows.UI.ViewManagement.UISettings system) => choice switch
+    {
+        "light" => true,
+        "system" => system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.Background) is { R: > 128 },
+        _ => false,
+    };
 
     /// <summary>Sets it for the whole process to the app's resolved theme, "system" included.</summary>
     public static void Apply(bool light)

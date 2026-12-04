@@ -22,8 +22,8 @@ public static class ProjectLogoView
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(size >= 30 ? 9 : 6),
-            Background = Palette.SurfaceHoverBrush,
-            BorderBrush = Palette.BorderBrush,
+            Background = OnyxTheme.SurfaceHoverBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center,
             Child = Monogram(name, size),
@@ -42,7 +42,11 @@ public static class ProjectLogoView
 
     private static TextBlock Monogram(string name, double size)
     {
-        var text = Ui.Text(ProjectLogos.Initials(name), Math.Round(size * 0.36), 640, Palette.TextFaintBrush, 0.02);
+        var text = Ui.Text(ProjectLogos.Initials(name), TextStyle.Caption, 640, OnyxTheme.TextFaintBrush, selectable: false);
+        // A monogram stands in for a logo: it is a picture scaled with its
+        // tile, not text in a type style. 13px "WW" does not fit an 18px tile.
+        text.FontSize = Math.Round(size * 0.36);
+        text.TextTrimming = TextTrimming.None;
         text.HorizontalAlignment = HorizontalAlignment.Center;
         text.VerticalAlignment = VerticalAlignment.Center;
         return text;

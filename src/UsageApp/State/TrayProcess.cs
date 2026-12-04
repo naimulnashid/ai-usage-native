@@ -4,6 +4,8 @@ using Microsoft.UI.Dispatching;
 using UsageCore;
 using UsageCore.Model;
 
+using UsageCore.View;
+
 namespace UsageApp.State;
 
 /// <summary>
@@ -47,7 +49,14 @@ public sealed class TrayProcess : IDisposable
         // "System" follows Windows while the app runs, not only at launch.
         _systemColors.ColorValuesChanged += (_, _) => ui.TryEnqueue(ApplyMenuTheme);
 
-        _tray = new TrayHost(action => ui.TryEnqueue(() => action()), _settings.AutoRefresh, OpenDashboard, RefreshNow, ToggleAutoRefresh, () => Exit(closeDashboard: true));
+        // Onyx's standard menu (TrayMenu.Build): Open, Refresh now, Start at
+        // login, the auto-refresh toggle, Exit.
+        _tray = new TrayHost("AIUsage.Tray", new TrayMenuSpec("AI Usage", OpenDashboard, () => Exit(closeDashboard: true),
+            () => StartupRegistration.IsEnabled, ToggleStartAtLogin)
+        {
+            MainAction = ("Refresh now", RefreshNow),
+            Toggles = [TrayItem.Check("Refresh when new data lands", ToggleAutoRefresh, () => _settings.AutoRefresh)],
+        }, action => ui.TryEnqueue(() => action()));
         _watcher = new TranscriptWatcher(_state.RefreshAsync, ui, () => _settings.AutoRefresh && _dashboard is null);
         TrayLink.Serve(parts => ui.TryEnqueue(() => Handle(parts)), _stopping.Token);
 
@@ -109,7 +118,7 @@ public sealed class TrayProcess : IDisposable
                 if (parts[2].Length > 0) _lines[meta.Id] = parts[2];
                 else _lines.Remove(meta.Id);
                 _everRead = true;
-                _tray.ShowLines(_lines);
+                _tray.ShowStatus(TrayLines.InOrder(_lines));
                 break;
             case "settings":
                 ReloadSettings();
@@ -165,17 +174,28 @@ public sealed class TrayProcess : IDisposable
     private void ReloadSettings()
     {
         _settings = UiSettings.Load();
-        _tray.SyncChecks(_settings.AutoRefresh);
+        _tray.SyncChecks();
         ApplyMenuTheme();
     }
 
-    private bool ToggleAutoRefresh()
+    private void ToggleAutoRefresh()
     {
         _settings = UiSettings.Load();
         _settings.AutoRefresh = !_settings.AutoRefresh;
         _settings.Save();
         if (_dashboard is not null) Tell("--reload-settings");
-        return _settings.AutoRefresh;
+    }
+
+    private static void ToggleStartAtLogin()
+    {
+        try
+        {
+            StartupRegistration.Set(!StartupRegistration.IsEnabled);
+        }
+        catch (Exception)
+        {
+            // Registry denied: the item's check mark is read back from the registry, so it stays truthful.
+        }
     }
 
     /* ------------------------------------------------------------ Reading */
@@ -198,10 +218,10 @@ public sealed class TrayProcess : IDisposable
         if (id == ProviderId.Combined) return;
         var data = _state.For(id);
         if (data.Report is not { } report) return;
-        if (TrayHost.Line(Providers.Get(id), report) is { } line) _lines[id] = line;
+        if (TrayLines.Line(Providers.Get(id), report) is { } line) _lines[id] = line;
         else _lines.Remove(id);
         _everRead = true;
-        _tray.ShowLines(_lines);
+        _tray.ShowStatus(TrayLines.InOrder(_lines));
         data.Report = null;
         // The report was the last large thing alive here. Off the UI thread:
         // a blocking collection would hold up the icon's messages.

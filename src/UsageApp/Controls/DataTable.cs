@@ -54,12 +54,12 @@ public sealed class DataTable
         {
             var column = _columns[i];
             var head = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = i == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            head.Children.Add(Ui.Caps(column.Header, 12.5, 0.08));
+            head.Children.Add(Ui.Caps(column.Header));
             if (column.Tip is { } tip) head.Children.Add(Ui.InfoTip(tip.Label, tip.Text));
             var cell = new Border
             {
                 Padding = new Thickness(14, 11, 14, 11),
-                BorderBrush = Palette.BorderBrush,
+                BorderBrush = OnyxTheme.BorderBrush,
                 BorderThickness = new Thickness(0, 0, 0, 1),
                 Child = head,
             };
@@ -72,17 +72,17 @@ public sealed class DataTable
 
     /// <summary>A plain text cell.</summary>
     public static TextBlock Cell(string text, Brush? brush = null, int weight = 400, bool numeric = true) =>
-        Ui.Text(text, 15.5, weight, brush ?? Palette.TextBrush, numeric: numeric);
+        Ui.Text(text, TextStyle.Small, weight, brush ?? OnyxTheme.TextBrush, numeric: numeric);
 
     /// <summary>The cost column: accent, semibold.</summary>
-    public static TextBlock Cost(string text) => Cell(text, Palette.Accent, 600);
+    public static TextBlock Cost(string text) => Cell(text, OnyxTheme.AccentBrush, 600);
 
     /// <summary>A swatch and a model name.</summary>
     public static StackPanel ModelCell(string model, bool unpriced = false, bool alignRight = false)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = alignRight ? HorizontalAlignment.Right : HorizontalAlignment.Left };
-        panel.Children.Add(Ui.Swatch(Palette.ModelColor(model)));
-        panel.Children.Add(Ui.Text(UsageCore.View.Format.Model(model), 15.5, 550));
+        panel.Children.Add(Ui.Swatch(AgentTheme.ModelColor(model)));
+        panel.Children.Add(Ui.Text(UsageCore.View.Format.Model(model), TextStyle.Small, 550));
         if (unpriced) panel.Children.Add(Ui.UnpricedPill());
         return panel;
     }
@@ -97,7 +97,7 @@ public sealed class DataTable
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var model in list)
         {
-            var swatch = Ui.Swatch(Palette.ModelColor(model));
+            var swatch = Ui.Swatch(AgentTheme.ModelColor(model));
             Ui.SetTip(swatch, UsageCore.View.Format.Model(model));
             panel.Children.Add(swatch);
         }
@@ -130,21 +130,21 @@ public sealed class DataTable
         // The hover wash spans the row, behind its cells.
         var wash = new Border
         {
-            Background = Palette.TransparentBrush,
-            BorderBrush = Palette.RowBorderBrush,
+            Background = OnyxTheme.TransparentBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(0, separatorAbove ? 1 : 0, 0, 1),
         };
-        if (separatorAbove) wash.BorderBrush = Palette.BorderBrightBrush;
+        if (separatorAbove) wash.BorderBrush = OnyxTheme.BorderStrongBrush;
         Grid.SetRow(wash, row);
         Grid.SetColumnSpan(wash, _columns.Count);
         _grid.Children.Add(wash);
         _washes.Add(wash);
         elements.Add(wash);
         // A lifted row stays lit, wherever the pointer has gone.
-        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = Palette.SurfaceHoverBrush;
+        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = OnyxTheme.SurfaceHoverBrush;
         void Unlit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
-            if (_dragFrom != index) wash.Background = Palette.TransparentBrush;
+            if (_dragFrom != index) wash.Background = OnyxTheme.TransparentBrush;
         }
         wash.PointerEntered += Lit;
         wash.PointerExited += Unlit;
@@ -186,7 +186,7 @@ public sealed class DataTable
         {
             for (var c = 0; c < 2; c++)
             {
-                var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 3.4, Height = 3.4, Fill = Palette.TextFaintBrush };
+                var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 3.4, Height = 3.4, Fill = OnyxTheme.TextFaintBrush };
                 Canvas.SetLeft(dot, 1 + c * 5);
                 Canvas.SetTop(dot, 1.3 + r * 5);
                 dots.Children.Add(dot);
@@ -198,7 +198,7 @@ public sealed class DataTable
         {
             Width = 24,
             Height = 32,
-            Background = Palette.TransparentBrush,
+            Background = OnyxTheme.TransparentBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Children = { dots },
         };
@@ -239,10 +239,10 @@ public sealed class DataTable
         {
             foreach (var dot in shapes) dot.Fill = brush;
         }
-        grip.PointerEntered += (_, _) => Shade(Palette.TextMutedBrush);
+        grip.PointerEntered += (_, _) => Shade(OnyxTheme.TextDimBrush);
         grip.PointerExited += (_, _) =>
         {
-            if (_dragFrom != index) Shade(Palette.TextFaintBrush);
+            if (_dragFrom != index) Shade(OnyxTheme.TextFaintBrush);
         };
 
         grip.PointerPressed += (_, e) =>
@@ -264,7 +264,7 @@ public sealed class DataTable
             if (_dragFrom != index) return;
             var (from, to) = (_dragFrom, _dragTo);
             EndDrag();
-            Shade(Palette.TextFaintBrush);
+            Shade(OnyxTheme.TextFaintBrush);
             grip.ReleasePointerCapture(e.Pointer);
             e.Handled = true;
             // After the handler: the callback rebuilds the page this grip is on.
@@ -274,7 +274,7 @@ public sealed class DataTable
         {
             if (_dragFrom != index) return;
             EndDrag();
-            Shade(Palette.TextFaintBrush);
+            Shade(OnyxTheme.TextFaintBrush);
         };
         return grip;
     }
@@ -286,13 +286,13 @@ public sealed class DataTable
         // Where every row sits before anything moves; Translation leaves layout alone.
         _dragRows = _washes.Select(w => ((double)w.ActualOffset.Y, w.ActualHeight)).ToArray();
         foreach (var element in _rowElements[index]) Canvas.SetZIndex(element, 10);
-        _washes[index].Background = Palette.SurfaceHoverBrush;
+        _washes[index].Background = OnyxTheme.SurfaceHoverBrush;
         if (_dropLine is null)
         {
             _dropLine = new Border
             {
                 Height = 2,
-                Background = Palette.Accent,
+                Background = OnyxTheme.AccentBrush,
                 VerticalAlignment = VerticalAlignment.Top,
                 IsHitTestVisible = false,
                 Visibility = Visibility.Collapsed,
@@ -343,7 +343,7 @@ public sealed class DataTable
             element.Translation = System.Numerics.Vector3.Zero;
             Canvas.SetZIndex(element, 0);
         }
-        _washes[_dragFrom].Background = Palette.TransparentBrush;
+        _washes[_dragFrom].Background = OnyxTheme.TransparentBrush;
         if (_dropLine is not null) _dropLine.Visibility = Visibility.Collapsed;
         _dragFrom = _dragTo = -1;
     }
@@ -352,14 +352,14 @@ public sealed class DataTable
     {
         _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var row = _row++;
-        var rule = new Border { BorderBrush = Palette.BorderBrightBrush, BorderThickness = new Thickness(0, 1, 0, 0) };
+        var rule = new Border { BorderBrush = OnyxTheme.BorderStrongBrush, BorderThickness = new Thickness(0, 1, 0, 0) };
         Grid.SetRow(rule, row);
         Grid.SetColumnSpan(rule, _columns.Count);
         _grid.Children.Add(rule);
         for (var i = 0; i < cells.Count && i < _columns.Count; i++)
         {
             if (cells[i] is not FrameworkElement content) continue;
-            if (content is TextBlock text) text.FontWeight = Fonts.Weight(620);
+            if (content is TextBlock text) text.FontWeight = OnyxFonts.Weight(620);
             content.HorizontalAlignment = i == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             content.Margin = new Thickness(14, 15, 14, 13);
             Grid.SetColumn(content, i);

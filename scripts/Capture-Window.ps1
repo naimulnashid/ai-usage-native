@@ -73,6 +73,26 @@ public static class WindowCapture {
 
   public static string Size(IntPtr h) { RECT r; GetWindowRect(h, out r); return (r.R - r.L) + "x" + (r.B - r.T); }
 
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  // The process's largest visible top-level window. Its "main" window can be
+  // a tooltip under the pointer (seen at 237x39), never the page.
+  public static IntPtr Largest(int pid) {
+    IntPtr best = IntPtr.Zero; long area = 0;
+    EnumWindows((h, l) => {
+      uint owner; GetWindowThreadProcessId(h, out owner);
+      if (owner != (uint)pid || !IsWindowVisible(h)) return true;
+      RECT r; GetWindowRect(h, out r);
+      long a = (long)(r.R - r.L) * (r.B - r.T);
+      if (a > area) { area = a; best = h; }
+      return true;
+    }, IntPtr.Zero);
+    return best;
+  }
+
   [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
@@ -134,6 +154,12 @@ if ($AppSized) {
 [void][WindowCapture]::SetForegroundWindow($h)
 Start-Sleep -Seconds $WaitSeconds
 if ($AppSized) {
+  # The process's "main" window can be a tooltip (see Largest).
+  $largest = [WindowCapture]::Largest($proc.Id)
+  if ($largest -ne [IntPtr]::Zero) { $h = $largest }
+  # Now and then the window is minimized (it came back at 237x39, the iconic
+  # size at 150%); restored, it takes the size the app gave it.
+  if ([WindowCapture]::IsIconic($h)) { [void][WindowCapture]::ShowWindow($h, 9); Start-Sleep -Seconds 2 }
   # Settled = the same size for two seconds running.
   $last = ''; $since = Get-Date; $deadline = (Get-Date).AddSeconds(40)
   while ((Get-Date) -lt $deadline) {
@@ -143,18 +169,31 @@ if ($AppSized) {
     Start-Sleep -Milliseconds 250
   }
   Write-Output "Window settled at $last"
+  # Re-read after settling, for the same reason.
+  $largest = [WindowCapture]::Largest($proc.Id)
+  if ($largest -ne [IntPtr]::Zero) { $h = $largest }
 }
 if ($HoverX -ge 0 -and $HoverY -ge 0) {
   [WindowCapture]::Hover($h, $HoverX, $HoverY)
   Start-Sleep -Milliseconds 1200
 }
 
+# A window minimized while it waited (any mode) is restored, re-placed and
+# given a moment to paint, or PrintWindow returns nothing.
+if ([WindowCapture]::IsIconic($h)) {
+  [void][WindowCapture]::ShowWindow($h, 9) # SW_RESTORE
+  if (-not $AppSized -and -not $Maximize) { [void][WindowCapture]::SetWindowPos($h, [IntPtr]::Zero, 40, 40, $Width, $Height, 0x0004) }
+  Start-Sleep -Seconds 3
+}
+
 $full = [System.IO.Path]::GetFullPath($Out)
 New-Item -ItemType Directory -Force (Split-Path $full) | Out-Null
-[WindowCapture]::Save($h, $full)
-Write-Output "Saved $full (PID $($proc.Id))"
-
-if ($Close) {
+try {
+  [WindowCapture]::Save($h, $full)
+  Write-Output "Saved $full (PID $($proc.Id))"
+} finally {
+  # Closed even when the capture fails: a window left open would take the
+  # single-instance key, and every later launch would hand itself to it.
   # By PID, never by name: another copy may be the one someone is using.
-  Stop-Process -Id $proc.Id -Force
+  if ($Close -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
 }

@@ -16,7 +16,7 @@ public static class CountUp
     public static TextBlock Apply(TextBlock block, double value, Func<double, string> format, int durationMs = 850)
     {
         block.Text = format(value);
-        if (!Motion.Enabled || value == 0) return block;
+        if (!OnyxMotion.Enabled || value == 0) return block;
 
         var clock = Stopwatch.StartNew();
         block.Text = format(0);
@@ -29,7 +29,12 @@ public static class CountUp
             block.Text = format(t >= 1 ? value : value * eased);
             if (t >= 1) CompositionTarget.Rendering -= Tick;
         }
-        block.Loaded += (_, _) => CompositionTarget.Rendering += Tick;
+        block.Loaded += (_, _) =>
+        {
+            // A skeleton's figure is a bar of the final value's width; nothing counts.
+            if (Views.Skeleton.Contains(block)) block.Text = format(value);
+            else CompositionTarget.Rendering += Tick;
+        };
         block.Unloaded += (_, _) => CompositionTarget.Rendering -= Tick;
         return block;
     }

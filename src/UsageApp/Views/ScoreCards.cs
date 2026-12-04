@@ -43,14 +43,14 @@ public static class ScoreCards
         }
 
         TextBlock Count(double value, Func<double, string> format) =>
-            CountUp.Apply(Ui.Text("", 30, 640, Palette.TextBrush, -0.022, numeric: true), value, format);
+            CountUp.Apply(Ui.Text("", TextStyle.Stat, 640, OnyxTheme.TextBrush, -0.022, numeric: true), value, format);
 
         UIElement TopModel()
         {
-            if (activity.FavoriteModel is not { } model) return Ui.Text("—", 30, 640);
+            if (activity.FavoriteModel is not { } model) return Ui.Text("—", TextStyle.Stat, 640);
             var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            panel.Children.Add(Ui.Swatch(Palette.ModelColor(model)));
-            panel.Children.Add(Ui.Text(Format.Model(model), 30, 640, Palette.ModelBrush(model), -0.022));
+            panel.Children.Add(Ui.Swatch(AgentTheme.ModelColor(model)));
+            panel.Children.Add(Ui.Text(Format.Model(model), TextStyle.Stat, 640, AgentTheme.ModelBrush(model), -0.022));
             return panel;
         }
 
@@ -62,7 +62,7 @@ public static class ScoreCards
                 $"{Format.Count(activity.Sessions - activity.SubagentSessions)} top-level · {Format.Count(activity.SubagentSessions)} {meta.SubagentNoun}", Tip: meta.SessionTip),
             new(messagesLabel, "messages", Count(activity.Messages, Format.Count), "de-duplicated API calls", Tip: meta.MessageTip),
             new("Longest chat", "hourglass",
-                activity.LongestSession is { } longest ? Count(longest.RuntimeSeconds, Format.Duration) : Ui.Text("—", 30, 640),
+                activity.LongestSession is { } longest ? Count(longest.RuntimeSeconds, Format.Duration) : Ui.Text("—", TextStyle.Stat, 640),
                 RecordSub(activity.LongestSession), ClipSub: true,
                 Tip: "The most active runtime in a single chat, measured the same way as total runtime: gaps between consecutive log lines, dropping any longer than the idle cutoff. Not first-to-last wall clock, which mostly measures leaving a session open. " +
                      $"Time spent by {meta.SubagentNoun} threads is not added on top — they run inside this chat’s wall clock, so it is already counted."),
@@ -80,7 +80,7 @@ public static class ScoreCards
                 meta.HasCacheWrites ? $"{Format.Tokens(combined.CacheRead)} read · {Format.Tokens(written)} written" : "prompt served from cache",
                 Tip: meta.CacheTip),
             new("Peak tokens", "peak",
-                peak is not null ? Count(peak.TotalTokens, Format.Tokens) : Ui.Text("—", 30, 640),
+                peak is not null ? Count(peak.TotalTokens, Format.Tokens) : Ui.Text("—", TextStyle.Stat, 640),
                 RecordSub(peak), ClipSub: true,
                 Tip: peak is not null
                     ? $"The heaviest single chat: {Format.Tokens(peak.TotalTokens)} tokens costing {Format.Usd(peak.CostUsd)}, in {peak.ProjectName}"
@@ -93,7 +93,7 @@ public static class ScoreCards
             new("Current streak", "flame", Count(activity.CurrentStreakDays, v => $"{Math.Round(v)}d"), "consecutive days",
                 Tip: "Consecutive active days ending today. Resets to zero once a full day passes with no usage."),
             new("Longest streak", "trophy", Count(activity.LongestStreakDays, v => $"{Math.Round(v)}d"), "consecutive days"),
-            new("Peak hour", "clock", Ui.Text(Format.Hour(activity.PeakHour), 30, 640, numeric: true), $"most {meta.MessageNoun}",
+            new("Peak hour", "clock", Ui.Text(Format.Hour(activity.PeakHour), TextStyle.Stat, 640, numeric: true), $"most {meta.MessageNoun}",
                 Tip: "Busiest hour of the day by message count, in your configured local offset (settings.json)."),
         ];
 
@@ -107,25 +107,25 @@ public static class ScoreCards
             var card = cards[i];
             var stack = new StackPanel();
             var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Margin = new Thickness(0, 0, 0, 7) };
-            var iconBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Palette.TextFaint);
+            var iconBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(OnyxTheme.TextFaintBrush.Color);
             var icon = ScoreIcons.Create(card.Icon, iconBrush);
             icon.Opacity = 0.72;
             label.Children.Add(icon);
-            label.Children.Add(Ui.Text(card.Label, 13.5, 500, Palette.TextFaintBrush));
+            label.Children.Add(Ui.Text(card.Label, TextStyle.Small, 500, OnyxTheme.TextFaintBrush));
             if (card.Tip is not null) label.Children.Add(Ui.InfoTip($"About {card.Label.ToLowerInvariant()}", card.Tip));
             stack.Children.Add(label);
             stack.Children.Add(card.Value);
             if (card.Sub is not null)
             {
-                var sub = Ui.Text(card.Sub, 13, 400, Palette.TextFaintBrush);
+                var sub = Ui.Text(card.Sub, TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
                 sub.Margin = new Thickness(0, 5, 0, 0);
                 if (card.ClipSub) Ui.SetTip(sub, card.Sub);
                 stack.Children.Add(sub);
             }
             var border = Ui.Card(stack, new Thickness(20, 18, 20, 18), hover: true);
             // The icon takes the agent's accent on hover.
-            border.PointerEntered += (_, _) => { iconBrush.Color = Palette.AccentColor; icon.Opacity = 1; };
-            border.PointerExited += (_, _) => { iconBrush.Color = Palette.TextFaint; icon.Opacity = 0.72; };
+            border.PointerEntered += (_, _) => { iconBrush.Color = OnyxTheme.AccentColor; icon.Opacity = 1; };
+            border.PointerExited += (_, _) => { iconBrush.Color = OnyxTheme.TextFaintBrush.Color; icon.Opacity = 0.72; };
             Ui.Rise(border, i * 35);
             grid.Children.Add(border);
         }

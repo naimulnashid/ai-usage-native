@@ -15,6 +15,10 @@ public static class Format
         return "$" + value.ToString("#,0.00", En);
     }
 
+    /// <summary>An axis tick: "$0", "$1.50", "$1.2k"; no cents that carry nothing.</summary>
+    public static string UsdTick(double value) =>
+        Math.Abs(value) >= 1000 ? Usd(value, compact: true) : "$" + value.ToString("#,0.##", En);
+
     public static string Tokens(double value)
     {
         if (value >= 1_000_000_000) return (value / 1_000_000_000).ToString("0.00", En) + "B";
@@ -38,27 +42,22 @@ public static class Format
     public static string Percent(double share) =>
         share <= 0 ? "0%" : share < 0.001 ? "<0.1%" : (share * 100).ToString(share < 0.1 ? "0.0" : "0", En) + "%";
 
-    /// <summary>"Aug 19" - compact axis and table label.</summary>
+    /// <summary>"19 Aug": a chart axis.</summary>
     public static string DateShort(string key) =>
-        Dates.IsDayKey(key) ? $"{Months[Dates.ToDate(key).Month - 1]} {Dates.ToDate(key).Day}" : key;
+        Dates.IsDayKey(key) ? $"{Dates.ToDate(key).Day} {Months[Dates.ToDate(key).Month - 1]}" : key;
 
-    /// <summary>"Tue, Aug 19, 2026" - full label for tooltips.</summary>
+    /// <summary>"Tuesday, 19 August 2026": a tooltip or a heading.</summary>
     public static string DateLong(string key) =>
-        Dates.IsDayKey(key) ? Dates.ToDate(key).ToString("ddd, MMM d, yyyy", En) : key;
+        Dates.IsDayKey(key) ? Dates.ToDate(key).ToString("dddd, d MMMM yyyy", En) : key;
 
-    /// <summary>"Aug 19, 2026" - a date that is a fact about a file, not a data point.</summary>
+    /// <summary>"19 Aug 2026": a date inside a sentence.</summary>
     public static string DateStamp(string key) =>
-        Dates.IsDayKey(key) ? Dates.ToDate(key).ToString("MMM d, yyyy", En) : key;
+        Dates.IsDayKey(key) ? $"{Dates.ToDate(key).Day} {Months[Dates.ToDate(key).Month - 1]} {key[..4]}" : key;
 
-    /// <summary>15 to "3 PM". Hours are already in the configured offset.</summary>
-    public static string Hour(int? hour)
-    {
-        if (hour is not { } h) return "—";
-        var display = h % 12 == 0 ? 12 : h % 12;
-        return $"{display} {(h < 12 ? "AM" : "PM")}";
-    }
+    /// <summary>15 to "15:00". Hours are already in the configured offset; times are 24-hour everywhere.</summary>
+    public static string Hour(int? hour) => hour is { } h ? $"{h:00}:00" : "—";
 
-    public static string ClockTime(DateTimeOffset time) => time.ToLocalTime().ToString("h:mm:ss tt", En);
+    public static string ClockTime(DateTimeOffset time) => time.ToLocalTime().ToString("HH:mm", En);
 
     /// <summary>
     /// The names given to models in the app's Model prices table, for the agent

@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using UsageApp.Charts;
+using UsageApp.Charting;
 using UsageApp.Theme;
 using UsageCore.View;
 
@@ -21,16 +21,11 @@ public sealed class ActivityPage(PageContext ctx, string? projectId = null) : IP
         var meta = ctx.State.Meta;
         var data = ctx.State.Current;
         var page = new StackPanel { Padding = new Thickness(0, 26, 0, 0) };
-        var project = projectId is null ? null : data.Report?.Projects.FirstOrDefault(p => p.Id == projectId);
+        var project = projectId is null ? null : (Placeholder.Real(data.Report) ?? Placeholder.Report(meta.Id, projectId)).Projects.FirstOrDefault(p => p.Id == projectId);
         page.Children.Add(Ui.Link(projectId is null ? "← Overview" : $"← {project?.Name ?? "Project"}", () => ctx.Navigate(Back)));
 
-        if (data.Report is null)
-        {
-            if (data.Error is not null && !data.Loading) return OverviewPage.ErrorView(meta, data.Error);
-            page.Children.Add(Parts.Skeleton(457));
-            return page;
-        }
-        var report = data.Report;
+        if (data.Report is null && data.Error is not null && !data.Loading) return OverviewPage.ErrorView(meta, data.Error);
+        var report = Placeholder.Real(data.Report) ?? Placeholder.Report(meta.Id, projectId);
         if (ReportState.IsEmpty(report))
         {
             page.Children.Add(Parts.EmptyState(meta, report.Diagnostics.Warnings));
@@ -39,27 +34,20 @@ public sealed class ActivityPage(PageContext ctx, string? projectId = null) : IP
 
         if (projectId is not null && project is null)
         {
-            var notice = Parts.Notice(Ui.Paragraph($"Project not found. No project with id `{projectId}` in the current scan.", 14.5, Palette.TextMutedBrush));
+            var notice = Parts.Notice(Ui.Paragraph($"Project not found. No project with id `{projectId}` in the current scan.", OnyxTheme.TextDimBrush));
             notice.Margin = new Thickness(0, 16, 0, 22);
             page.Children.Add(notice);
             return page;
         }
 
         var daily = project?.Daily ?? report.Daily;
-        var from = Heatmap.FullHistoryStart(daily);
+        var from = HeatmapFigure.EarliestActiveDate(daily);
         UIElement body = from is null
-            ? Ui.Text("No dated activity found.", 15, 400, Palette.TextFaintBrush)
-            : HeatmapFigure.Build(
-                Heatmap.Full(daily, from, Heatmap.Today(report), Heatmap.FirstDay(report.Settings.WeekStartsOn)),
-                report.Settings.WeekStartsOn,
-                $"since {Format.DateStamp(from)}",
-                labelStrips: true,
-                action: null);
-        var panel = Ui.Panel(project is null ? "Daily activity" : $"Daily activity — {project.Name}",
-            from is null ? $"Spend per day. {Parts.HeatNote}" : $"Spend per day since {Format.DateStamp(from)}, six months to a row. {Parts.HeatNote}",
-            null, body, titleIsPage: true);
+            ? Ui.Text("No dated activity found.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush)
+            : HeatmapFigure.Expanded(report, daily, $"since {Format.DateStamp(from)}");
+        var panel = Ui.Panel(project is null ? "Daily activity" : $"Daily activity · {project.Name}", null, null, body, titleIsPage: true);
         panel.Margin = new Thickness(0, 16, 0, 22);
         page.Children.Add(panel);
-        return page;
+        return Placeholder.Real(data.Report) is null ? Skeleton.Apply(page) : page;
     }
 }

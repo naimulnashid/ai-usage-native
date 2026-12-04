@@ -33,7 +33,7 @@ they are pinned down.
   `out/` and `screenshots/` are gitignored as a backstop.
 - **Screenshots come from the demo data only**
   (`dotnet run --project src\UsageCli -- demo-data`, then
-  `tools\Capture-Readme.ps1`).
+  `scripts\Capture-Readme.ps1`).
 - **Keep every `.ps1` pure ASCII.** Windows PowerShell 5.1 misreads a UTF-8
   dash in a BOM-less script, and silently changes its logic.
 - **Nothing runs elevated, and nothing leaves the machine.** A change that

@@ -3,7 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using UsageApp.Charts;
+using UsageApp.Charting;
 using UsageApp.Controls;
 using UsageApp.Theme;
 using UsageCore;
@@ -28,16 +28,8 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
     {
         var meta = ctx.State.Meta;
         var data = ctx.State.Current;
-        if (data.Report is null)
-        {
-            if (data.Error is not null && !data.Loading) return OverviewPage.ErrorView(meta, data.Error);
-            var loading = new StackPanel { Padding = new Thickness(0, 34, 0, 0) };
-            loading.Children.Add(Parts.Skeleton(458));
-            for (var i = 0; i < 5; i++) loading.Children.Add(Parts.Skeleton(177, bottom: 14));
-            return loading;
-        }
-
-        var report = data.Report;
+        if (data.Report is null && data.Error is not null && !data.Loading) return OverviewPage.ErrorView(meta, data.Error);
+        var report = Placeholder.Real(data.Report) ?? Placeholder.Report(meta.Id);
         var page = new StackPanel { Padding = new Thickness(0, 34, 0, 0) };
         if (ReportState.IsEmpty(report))
         {
@@ -57,10 +49,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
 
         var colors = ctx.Colors.For(meta.Id, report.Projects);
         var maxSlices = report.Settings.ProjectDonutSlices;
-        var top = maxSlices == 1 ? "the top project" : $"the top {Format.Count(maxSlices)}";
-        var donutPanel = Ui.Panel("Share of spend",
-            $"The largest projects as slices of the total, each in its own colour — its logo's, or one you pick from its ⋯ menu. Anything past {top} is summed into Others. Click a slice or a name to open the project.",
-            null, ShareChart(report.Projects, total, hidden, colors, maxSlices));
+        var donutPanel = Ui.Panel("Share of spend", null, null, ShareChart(report.Projects, total, hidden, colors, maxSlices));
         Ui.Rise(donutPanel);
         page.Children.Add(donutPanel);
 
@@ -78,7 +67,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
 
         if (listed.Count == 0)
         {
-            var note = Ui.Text(report.Projects.Count == 1 ? "Your only project is hidden." : $"All {Format.Count(report.Projects.Count)} projects are hidden.", 14.5, 400, Palette.TextFaintBrush);
+            var note = Ui.Text(report.Projects.Count == 1 ? "Your only project is hidden." : $"All {Format.Count(report.Projects.Count)} projects are hidden.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
             note.Margin = new Thickness(0, 4, 0, 14);
             page.Children.Add(note);
         }
@@ -92,12 +81,12 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
                 Rebuild();
             };
             more.Children.Add(toggle);
-            var count = Ui.Text($"{Format.Count(hiddenCount)} hidden", 14, 400, Palette.TextFaintBrush);
+            var count = Ui.Text($"{Format.Count(hiddenCount)} hidden", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
             count.VerticalAlignment = VerticalAlignment.Center;
             more.Children.Add(count);
             page.Children.Add(more);
         }
-        return page;
+        return Placeholder.Real(data.Report) is null ? Skeleton.Apply(page) : page;
     }
 
     private void Rebuild() => ctx.Navigate(new Route(PageKind.Projects));
@@ -121,52 +110,56 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         var shown = collapse ? listed.Take(maxSlices).ToList() : listed;
         var rest = collapse ? listed.Skip(maxSlices).Concat(hidden).ToList() : [];
 
-        var slices = shown.Select((p, i) => new DonutSlice(p.Id, p.Name, p.Combined.CostUsd, p.Combined.TotalTokens, p.Combined.CostUsd / total * 100, Palette.Hex(colors[p.Id].Hex), false, 1, 0)).ToList();
+        // Onyx's donut, fed the app's own slices: a hidden project still counts
+        // in the total, so it always folds into the remainder (Onyx: ui, "Hide,
+        // do not delete"), which Donut.Slices has no notion of.
+        var slices = shown.Select(p => new DonutSlice(p.Id, p.Name, p.Combined.CostUsd, colors[p.Id].Hex, Charts.ShareOf(p.Combined.CostUsd, total), false, 1, true)).ToList();
         if (rest.Count > 0)
         {
             var cost = rest.Sum(p => p.Combined.CostUsd);
-            slices.Add(new DonutSlice("__others__", hidden.Count == rest.Count ? "Hidden" : "Others", cost, rest.Sum(p => p.Combined.TotalTokens), cost / total * 100, Palette.OthersColor, true, rest.Count, hidden.Count));
+            slices.Add(new DonutSlice(Donut.OthersId, hidden.Count == rest.Count ? "Hidden" : "Others", cost, "", Charts.ShareOf(cost, total), true, rest.Count, false));
         }
 
-        var donut = new DonutChart(slices, total, ranked.Count);
-        donut.SliceClicked += id => ctx.Navigate(new Route(PageKind.Project, id));
+        var donut = new DonutChart(slices, Format.Usd(total), $"across {ranked.Count} {(ranked.Count == 1 ? "project" : "projects")}", v => Format.Usd(v),
+            slice => ctx.Navigate(new Route(PageKind.Project, slice.Id)), size: 260);
 
         // The legend: multi-column, filled top to bottom, so the left column is
         // the top of the ranking in order - the same order as the list below.
         var rows = new List<Grid>();
         foreach (var slice in slices)
         {
-            var row = new Grid { ColumnSpacing = 11, Padding = new Thickness(2, 6, 8, 6), Background = Palette.TransparentBrush, Tag = slice.Id };
+            var row = new Grid { ColumnSpacing = 11, Padding = new Thickness(2, 6, 8, 6), Background = OnyxTheme.TransparentBrush, Tag = slice.Id };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
             row.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(170) };
-            row.Children.Add(Ui.Swatch(slice.Fill, 10));
+            row.Children.Add(Ui.Swatch(OnyxTheme.Parse(slice.Color) ?? OnyxTheme.SeriesOtherColor, 10));
             // A monogram here would draw "O" and read as a project called Others.
             UIElement mark = slice.Remainder
-                ? Center(Ui.Text($"+{slice.Projects}", 12.5, 620, Palette.TextFaintBrush, numeric: true))
+                ? Center(Ui.Text($"+{slice.Count}", TextStyle.Caption, 620, OnyxTheme.TextFaintBrush, numeric: true))
                 : ProjectLogoView.Create(slice.Name, ctx.Logos.PathFor(ctx.State.Provider, slice.Name), 22);
             Grid.SetColumn((FrameworkElement)mark, 1);
             row.Children.Add(mark);
-            var name = Ui.Text(slice.Name, 14.5, 550);
+            var name = Ui.Text(slice.Name, TextStyle.Small, 550);
             name.VerticalAlignment = VerticalAlignment.Center;
             Ui.SetTip(name, slice.Name);
             Grid.SetColumn(name, 2);
             row.Children.Add(name);
-            var cost = Ui.Text(Format.Usd(slice.Cost), 14, 400, Palette.TextMutedBrush, numeric: true);
+            var cost = Ui.Text(Format.Usd(slice.Value), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true);
             cost.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(cost, 3);
             row.Children.Add(cost);
-            var share = Ui.Text($"{slice.Share:0.0}%", 14.5, 620, numeric: true);
+            var share = Ui.Text($"{slice.Share:0.0}%", TextStyle.Small, 620, numeric: true);
             share.HorizontalAlignment = HorizontalAlignment.Right;
             share.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(share, 4);
             row.Children.Add(share);
             var id = slice.Id;
-            row.PointerEntered += (_, _) => { row.Background = Palette.SurfaceHoverBrush; donut.SetActive(id); Dim(rows, id); };
-            row.PointerExited += (_, _) => { row.Background = Palette.TransparentBrush; donut.SetActive(null); Dim(rows, null); };
+            var index = rows.Count;
+            row.PointerEntered += (_, _) => { row.Background = OnyxTheme.SurfaceHoverBrush; donut.Highlight(index); Dim(rows, id); };
+            row.PointerExited += (_, _) => { row.Background = OnyxTheme.TransparentBrush; donut.Highlight(-1); Dim(rows, null); };
             if (!slice.Remainder)
             {
                 // A row opens its project, as its slice does. handledEventsToo:
@@ -178,11 +171,11 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
                 {
                     if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space) ctx.Navigate(new Route(PageKind.Project, id));
                 };
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"Open {slice.Name}, {Format.Usd(slice.Cost)}, {slice.Share:0.0}%");
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"Open {slice.Name}, {Format.Usd(slice.Value)}, {slice.Share:0.0}%");
             }
             rows.Add(row);
         }
-        donut.ActiveChanged += id => Dim(rows, id);
+        donut.Hovered += i => Dim(rows, i < 0 ? null : slices[i].Id);
 
         // Column-major: fill the left column first.
         var columns = rows.Count > 5 ? 2 : 1;
@@ -214,8 +207,8 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         foreach (var row in rows)
         {
             row.Opacity = active is null || (string)row.Tag == active ? 1 : 0.34;
-            if ((string)row.Tag == active) row.Background = Palette.SurfaceHoverBrush;
-            else if (active is null) row.Background = Palette.TransparentBrush;
+            if ((string)row.Tag == active) row.Background = OnyxTheme.SurfaceHoverBrush;
+            else if (active is null) row.Background = OnyxTheme.TransparentBrush;
         }
     }
 
@@ -241,8 +234,8 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         identity.Children.Add(ProjectLogoView.Create(project.Name, ctx.Logos.PathFor(meta.Id, project.Name)));
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var nameLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        nameLine.Children.Add(Ui.Text(project.Name, 20, 620, spacing: -0.015));
-        if (isHidden) nameLine.Children.Add(Ui.Pill("Hidden", Palette.TextMutedBrush, Palette.BorderBrightBrush));
+        nameLine.Children.Add(Ui.Text(project.Name, TextStyle.H2, 620, spacing: -0.015));
+        if (isHidden) nameLine.Children.Add(Ui.Pill("Hidden", OnyxTheme.TextDimBrush, OnyxTheme.BorderStrongBrush));
         if (project.Agents is { } agents)
         {
             // Which agents worked on it: their marks, each with its share.
@@ -256,7 +249,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             nameLine.Children.Add(marks);
         }
         names.Children.Add(nameLine);
-        var path = Ui.Text(project.Cwd ?? project.Id, 13.5, 400, Palette.TextFaintBrush);
+        var path = Ui.Text(project.Cwd ?? project.Id, TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
         path.Margin = new Thickness(0, 4, 0, 0);
         Ui.SetTip(path, project.Cwd ?? project.Id);
         names.Children.Add(path);
@@ -264,10 +257,10 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         top.Children.Add(identity);
 
         var figures = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
-        var cost = CountUp.Apply(Ui.Text("", 30, 640, Palette.Accent, numeric: true), project.Combined.CostUsd, v => Format.Usd(v));
+        var cost = CountUp.Apply(Ui.Text("", TextStyle.Stat, 640, OnyxTheme.AccentBrush, numeric: true), project.Combined.CostUsd, v => Format.Usd(v));
         cost.HorizontalAlignment = HorizontalAlignment.Right;
         figures.Children.Add(cost);
-        var pct = Ui.Text($"{share:0.0}% of total", 13.5, 400, Palette.TextFaintBrush, numeric: true);
+        var pct = Ui.Text($"{share:0.0}% of total", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, numeric: true);
         pct.HorizontalAlignment = HorizontalAlignment.Right;
         figures.Children.Add(pct);
         Grid.SetColumn(figures, 1);
@@ -275,13 +268,13 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         content.Children.Add(top);
 
         // A share bar segmented by each model's share of the project's tokens.
-        var bar = new Grid { Height = 7, CornerRadius = new CornerRadius(3.5), Background = Palette.TrackBrush, Margin = new Thickness(0, 16, 0, 13) };
+        var bar = new Grid { Height = 7, CornerRadius = new CornerRadius(3.5), Background = OnyxTheme.SurfaceInsetBrush, Margin = new Thickness(0, 16, 0, 13) };
         foreach (var (model, cell) in project.PerModel.OrderByDescending(kv => kv.Value.TotalTokens))
         {
             var part = project.Combined.TotalTokens > 0 ? (double)cell.TotalTokens / project.Combined.TotalTokens : 0;
             if (part <= 0) continue;
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
-            var segment = new Border { Background = Palette.ModelBrush(model) };
+            var segment = new Border { Background = AgentTheme.ModelBrush(model) };
             Ui.SetTip(segment, $"{Format.Model(model)} · {part * 100:0.0}%");
             Grid.SetColumn(segment, bar.ColumnDefinitions.Count - 1);
             bar.Children.Add(segment);
@@ -292,13 +285,13 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         stats.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         stats.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22 };
-        left.Children.Add(Ui.Text($"{Format.Tokens(project.Combined.TotalTokens)} tokens", 14.5, 400, Palette.TextMutedBrush, numeric: true));
-        left.Children.Add(Ui.Text(Format.Duration(project.Combined.RuntimeSeconds), 14.5, 400, Palette.TextMutedBrush, numeric: true));
-        left.Children.Add(Ui.Text(Plural(project.Sessions.Count, "session"), 14.5, 400, Palette.TextMutedBrush, numeric: true));
-        left.Children.Add(Ui.Text(Plural(project.Daily.Count(d => Dates.IsDayKey(d.Date)), "active day"), 14.5, 400, Palette.TextMutedBrush, numeric: true));
+        left.Children.Add(Ui.Text($"{Format.Tokens(project.Combined.TotalTokens)} tokens", TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true));
+        left.Children.Add(Ui.Text(Format.Duration(project.Combined.RuntimeSeconds), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true));
+        left.Children.Add(Ui.Text(Plural(project.Sessions.Count, "session"), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true));
+        left.Children.Add(Ui.Text(Plural(project.Daily.Count(d => Dates.IsDayKey(d.Date)), "active day"), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true));
         stats.Children.Add(left);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        right.Children.Add(Ui.Text("View breakdown →", 14.5, 550, Palette.Accent));
+        right.Children.Add(Ui.Text("View breakdown →", TextStyle.Small, 550, OnyxTheme.AccentBrush));
         right.Children.Add(Menu(meta, project, isHidden, color, all, own));
         Grid.SetColumn(right, 1);
         stats.Children.Add(right);
@@ -310,7 +303,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         {
             // Marked by a pill and a brighter edge, never by fading: most of a
             // card's text is TextFaint, which fails contrast the moment it dims.
-            card.BorderBrush = Palette.BorderBrightBrush;
+            card.BorderBrush = OnyxTheme.BorderStrongBrush;
         }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{project.Name}, {Format.Usd(project.Combined.CostUsd)}, {share:0.0}% of total");
         // handledEventsToo: selectable text marks a tap as handled, which made
@@ -355,7 +348,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
     private Button Menu(ProviderMeta meta, ProjectSummary project, bool isHidden, (string Hex, ProjectColorSource Source) color,
         List<ProjectSummary> all, ProjectConfig own)
     {
-        var dots = new FontIcon { Glyph = "", FontSize = 14, Foreground = Palette.TextFaintBrush };
+        var dots = new FontIcon { Glyph = "", FontSize = 14, Foreground = OnyxTheme.TextFaintBrush };
         var button = new Button
         {
             Content = dots,
@@ -364,16 +357,16 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             Padding = new Thickness(0),
             MinWidth = 0,
             MinHeight = 0,
-            Background = Palette.TransparentBrush,
-            BorderBrush = Palette.TransparentBrush,
+            Background = OnyxTheme.TransparentBrush,
+            BorderBrush = OnyxTheme.TransparentBrush,
             CornerRadius = new CornerRadius(7),
         };
-        button.Resources["ButtonBackgroundPointerOver"] = Palette.SurfaceHoverBrush;
-        button.Resources["ButtonBorderBrushPointerOver"] = Palette.BorderBrightBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Options for {project.Name}");
 
         var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-        var recolour = new MenuFlyoutItem { Text = "Change colour…", Icon = new FontIcon { Glyph = "\uE790", Foreground = new SolidColorBrush(Palette.Hex(color.Hex)) } };
+        var recolour = new MenuFlyoutItem { Text = "Change colour…", Icon = new FontIcon { Glyph = "\uE790", Foreground = new SolidColorBrush(AgentTheme.Stored(color.Hex)) } };
         Ui.SetTip(recolour, "How it is drawn in the charts. " + SourceNote(color.Source));
         // After the menu has closed: a flyout cannot open from inside another's Click.
         recolour.Click += (_, _) => Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().TryEnqueue(() => ColorEditor(meta, project, color).ShowAt(button));
@@ -457,10 +450,10 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
     {
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         var root = new StackPanel { Spacing = 10, Width = 300 };
-        root.Children.Add(Ui.Text($"Colour for {project.Name}", 14, 600));
+        root.Children.Add(Ui.Text($"Colour for {project.Name}", TextStyle.Small, 600));
         var picker = new ColorPicker
         {
-            Color = Palette.Hex(color.Hex),
+            Color = AgentTheme.Stored(color.Hex),
             IsAlphaEnabled = false,
             IsMoreButtonVisible = false,
             IsColorSliderVisible = true,
@@ -472,10 +465,10 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         root.Children.Add(picker);
         var note = SourceNote(color.Source);
         if (color.Source == ProjectColorSource.Custom) note += " Reset goes back to the logo colour, or an automatic one.";
-        root.Children.Add(Ui.Paragraph(note, 13));
+        root.Children.Add(Ui.Paragraph(note));
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var save = Ui.Button("Save", primary: true, fontSize: 14, padding: new Thickness(13, 6, 13, 6));
+        var save = Ui.Button("Save", primary: true, padding: new Thickness(13, 6, 13, 6));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(save, "Save colour");
         save.Click += (_, _) =>
         {
@@ -490,7 +483,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         actions.Children.Add(save);
         if (color.Source == ProjectColorSource.Custom)
         {
-            var reset = Ui.Button("Reset", fontSize: 14, padding: new Thickness(13, 6, 13, 6));
+            var reset = Ui.Button("Reset", padding: new Thickness(13, 6, 13, 6));
             reset.Click += (_, _) =>
             {
                 flyout.Hide();
@@ -502,7 +495,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             };
             actions.Children.Add(reset);
         }
-        var cancel = Ui.Button("Cancel", fontSize: 14, padding: new Thickness(13, 6, 13, 6));
+        var cancel = Ui.Button("Cancel", padding: new Thickness(13, 6, 13, 6));
         cancel.Click += (_, _) => flyout.Hide();
         actions.Children.Add(cancel);
         root.Children.Add(actions);
@@ -519,19 +512,19 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
     {
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         var root = new StackPanel { Spacing = 10, Width = 340 };
-        root.Children.Add(Ui.Text("Display name", 14, 600));
+        root.Children.Add(Ui.Text("Display name", TextStyle.Small, 600));
         var box = new TextBox
         {
             Text = project.Name,
             MaxLength = ProjectSettings.MaxNameLength,
-            FontFamily = Fonts.Sans,
-            FontSize = 15,
+            FontFamily = OnyxFonts.Sans,
+            FontSize = OnyxText.Size(TextStyle.Small),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, $"Display name for {project.Name}");
         root.Children.Add(box);
         root.Children.Add(Ui.Paragraph(
-            $"Only this app's label changes - the folder ({project.Cwd ?? project.Id}) is left as it is. Logos are matched by this name.", 13));
-        var error = Ui.Text("", 13.5, 400, Palette.WarnBrush, wrap: true);
+            $"Only this app's label changes - the folder ({project.Cwd ?? project.Id}) is left as it is. Logos are matched by this name."));
+        var error = Ui.Text("", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);
         error.Visibility = Visibility.Collapsed;
 
         void Save(string? name)
@@ -551,19 +544,19 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
 
         var small = new Thickness(13, 6, 13, 6);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var save = Ui.Button("Save", primary: true, fontSize: 14, padding: small);
+        var save = Ui.Button("Save", primary: true, padding: small);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(save, "Save name");
         save.Click += (_, _) => Save(box.Text);
         actions.Children.Add(save);
         if (own.DisplayNames.ContainsKey(project.Id))
         {
-            var reset = Ui.Button("Reset", fontSize: 14, padding: small);
+            var reset = Ui.Button("Reset", padding: small);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(reset, "Reset name");
             Ui.SetTip(reset, "Goes back to the name taken from its folder.");
             reset.Click += (_, _) => Save(null);
             actions.Children.Add(reset);
         }
-        var cancel = Ui.Button("Cancel", fontSize: 14, padding: small);
+        var cancel = Ui.Button("Cancel", padding: small);
         cancel.Click += (_, _) => flyout.Hide();
         actions.Children.Add(cancel);
         box.KeyDown += (_, e) =>
@@ -592,22 +585,22 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
     {
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         var root = new StackPanel { Spacing = 10, Width = 380 };
-        root.Children.Add(Ui.Text($"Merge {project.Name} into", 14, 600));
+        root.Children.Add(Ui.Text($"Merge {project.Name} into", TextStyle.Small, 600));
         var picker = new ComboBox
         {
-            FontFamily = Fonts.Sans,
-            FontSize = 14,
+            FontFamily = OnyxFonts.Sans,
+            FontSize = OnyxText.Size(TextStyle.Small),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             PlaceholderText = "Choose a project",
         };
-        picker.Resources["ComboBoxDropDownBackground"] = Palette.TooltipBgBrush;
-        picker.Resources["ComboBoxDropDownBorderBrush"] = Palette.BorderBrightBrush;
+        picker.Resources["ComboBoxDropDownBackground"] = OnyxTheme.PopoverBrush;
+        picker.Resources["ComboBoxDropDownBorderBrush"] = OnyxTheme.BorderStrongBrush;
         foreach (var other in others.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             // Two projects can share a name; the path tells them apart.
             var item = new StackPanel();
-            item.Children.Add(Ui.Text(other.Name, 14, 550, selectable: false));
-            item.Children.Add(Ui.Text(other.Cwd ?? other.Id, 12.5, 400, Palette.TextFaintBrush, selectable: false));
+            item.Children.Add(Ui.Text(other.Name, TextStyle.Small, 550, selectable: false));
+            item.Children.Add(Ui.Text(other.Cwd ?? other.Id, TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, selectable: false));
             var entry = new ComboBoxItem { Content = item, Tag = other.Id };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(entry, $"{other.Name}, {other.Cwd ?? other.Id}");
             picker.Items.Add(entry);
@@ -616,13 +609,13 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         root.Children.Add(picker);
         root.Children.Add(Ui.Paragraph(meta.IsCombined
             ? "Its spend, sessions and history become part of the chosen project, under that project's name, in All agents only: each agent's own page is unchanged. Unmerge it from the chosen project's ⋯ menu."
-            : "Its spend, sessions and history become part of the chosen project, under that project's name. Totals do not change, and nothing on disk is touched. Unmerge it from the chosen project's ⋯ menu; days whose transcripts are already gone stay merged.", 13));
-        var error = Ui.Text("", 13.5, 400, Palette.WarnBrush, wrap: true);
+            : "Its spend, sessions and history become part of the chosen project, under that project's name. Totals do not change, and nothing on disk is touched. Unmerge it from the chosen project's ⋯ menu; days whose transcripts are already gone stay merged."));
+        var error = Ui.Text("", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);
         error.Visibility = Visibility.Collapsed;
 
         var small = new Thickness(13, 6, 13, 6);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var merge = Ui.Button("Merge", primary: true, fontSize: 14, padding: small);
+        var merge = Ui.Button("Merge", primary: true, padding: small);
         merge.IsEnabled = false;
         picker.SelectionChanged += (_, _) => merge.IsEnabled = picker.SelectedItem is ComboBoxItem;
         merge.Click += (_, _) =>
@@ -641,7 +634,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             }
         };
         actions.Children.Add(merge);
-        var cancel = Ui.Button("Cancel", fontSize: 14, padding: small);
+        var cancel = Ui.Button("Cancel", padding: small);
         cancel.Click += (_, _) => flyout.Hide();
         actions.Children.Add(cancel);
         root.Children.Add(actions);
@@ -669,12 +662,12 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
             e.AcceptedOperation = DataPackageOperation.Copy;
             e.DragUIOverride.Caption = $"Set as the logo for {project.Name}";
-            card.BorderBrush = Palette.Accent;
+            card.BorderBrush = OnyxTheme.AccentBrush;
         };
-        card.DragLeave += (_, _) => card.BorderBrush = Palette.BorderBrush;
+        card.DragLeave += (_, _) => card.BorderBrush = OnyxTheme.BorderBrush;
         card.Drop += async (_, e) =>
         {
-            card.BorderBrush = Palette.BorderBrush;
+            card.BorderBrush = OnyxTheme.BorderBrush;
             if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
             var items = await e.DataView.GetStorageItemsAsync();
             var file = items.OfType<StorageFile>().FirstOrDefault(f => Array.IndexOf(ProjectLogos.Extensions, Path.GetExtension(f.Path).ToLowerInvariant()) >= 0);

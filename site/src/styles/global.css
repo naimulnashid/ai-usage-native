@@ -52,16 +52,6 @@
     --antigravity-bright: #154698;
     --antigravity-dim: rgba(26, 87, 188, 0.1);
     --antigravity-glow: rgba(26, 87, 188, 0.24);
-    /* A grey light page (the owner's choice, 2026-10-28): a visible
-       grey behind white cards, so sections stand apart and the page is not
-       glaring. Onyx's own #f4f5f7 read as nearly white. Borders and faint
-       text step darker with it; faint text holds 5.2:1 on this grey. */
-    --canvas: #e6e6ea;
-    --border: #d3d3da;
-    --border-strong: #c9c9d1;
-    --text-faint: #5e5e65;
-    --topbar-bg: rgba(230, 230, 234, 0.86);
-    --shadow-card: 0 1px 2px rgba(20, 20, 30, 0.05), 0 2px 8px rgba(20, 20, 30, 0.06);
   }
 }
 
@@ -78,16 +68,6 @@
   --antigravity-bright: #154698;
   --antigravity-dim: rgba(26, 87, 188, 0.1);
   --antigravity-glow: rgba(26, 87, 188, 0.24);
-  /* A grey light page (the owner's choice, 2026-10-28): a visible
-     grey behind white cards, so sections stand apart and the page is not
-     glaring. Onyx's own #f4f5f7 read as nearly white. Borders and faint
-     text step darker with it; faint text holds 5.2:1 on this grey. */
-  --canvas: #e6e6ea;
-  --border: #d3d3da;
-  --border-strong: #c9c9d1;
-  --text-faint: #5e5e65;
-  --topbar-bg: rgba(230, 230, 234, 0.86);
-  --shadow-card: 0 1px 2px rgba(20, 20, 30, 0.05), 0 2px 8px rgba(20, 20, 30, 0.06);
 }
 
 /* The accent family follows data-agent: on <html> for the page (Claude Code),
@@ -102,8 +82,6 @@
   --accent-dim: var(--claude-dim);
   --accent-glow: var(--claude-glow);
   --focus-ring: var(--accent);
-  /* A day well above trend: Onyx's danger red, which reads apart from terracotta. */
-  --spike: var(--danger);
 }
 
 :root[data-agent='codex'],
@@ -115,8 +93,6 @@
   --accent-dim: var(--codex-dim);
   --accent-glow: var(--codex-glow);
   --focus-ring: var(--accent);
-  /* Red on Codex's green read as Claude Code's colour (the app's Palette.SpikeBrush). */
-  --spike: var(--codex-bright);
 }
 
 :root[data-agent='antigravity'],
@@ -128,8 +104,6 @@
   --accent-dim: var(--antigravity-dim);
   --accent-glow: var(--antigravity-glow);
   --focus-ring: var(--accent);
-  /* As Codex's: the agent's own bright accent (ProviderMeta.SpikeInWarning is false). */
-  --spike: var(--antigravity-bright);
 }
 
 @media (min-width: 720px) {

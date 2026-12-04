@@ -1,113 +1,101 @@
 using System.Drawing;
 using H.NotifyIcon.Core;
-using UsageCore;
-using UsageCore.Model;
 using UsageCore.View;
 
 namespace UsageApp.State;
 
 /// <summary>
-/// The notification-area icon: today's spend for each agent in its tooltip,
-/// click to open, right-click for the menu. It belongs to the tray process
-/// (<see cref="TrayProcess"/>), which outlives the window.
+/// The notification-area icon for any app: left-click or double-click opens
+/// the window, right-click shows the standard menu from
+/// <see cref="TrayMenu.Build"/>. Lifted from Data Usage Native's TrayHost and
+/// made generic; the menu's order and wording are no longer the app's to choose.
 /// </summary>
+/// <remarks>
+/// Needs the H.NotifyIcon package. Copy this file and MenuTheme.cs into the
+/// app's State folder and change the namespace. Compiled here by Onyx.WinUI.csproj.
+/// </remarks>
 public sealed class TrayHost : IDisposable
 {
     private readonly TrayIconWithContextMenu _tray;
     private readonly Icon _icon;
-    private readonly PopupMenuItem _startAtLogin;
-    private readonly PopupMenuItem _autoRefresh;
+    private readonly string _appName;
+    private readonly List<(PopupMenuItem Item, Func<bool> Checked)> _toggles = [];
 
+    /// <param name="trayId">A short fixed name for this app, for example "DataUsageNative.Tray".</param>
     /// <param name="onUi">Marshals a menu click, which arrives on the icon's thread, onto the UI thread.</param>
-    /// <param name="toggleAutoRefresh">Flips the setting and returns its new value.</param>
-    public TrayHost(Action<Action> onUi, bool autoRefresh, Action open, Action refresh, Func<bool> toggleAutoRefresh, Action exit)
+    public TrayHost(string trayId, TrayMenuSpec spec, Action<Action> onUi)
     {
+        _appName = spec.AppName;
         _icon = new Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"), 16, 16);
+
         // The id is per exe path. Windows binds a tray icon's id to the exe
-        // that first registered it and silently refuses it from any other:
-        // once a Debug build has run, the installed app comes up with no tray
-        // icon at all (HKCU\Control Panel\NotifyIconSettings holds the Debug
-        // path), and closed to the tray it cannot be brought back.
-        _tray = new TrayIconWithContextMenu($"AIUsage.Tray|{Environment.ProcessPath}")
+        // that first registered it and silently refuses it from any other, so
+        // a Debug build run from the repo would leave the installed app with
+        // no tray icon at all (rulebook: traps, "Windows and PowerShell").
+        _tray = new TrayIconWithContextMenu($"{trayId}|{Environment.ProcessPath}")
         {
             Icon = _icon.Handle,
-            ToolTip = "AI Usage",
+            ToolTip = spec.AppName,
         };
 
-        _startAtLogin = new PopupMenuItem("Start at login", (_, _) => onUi(() =>
-        {
-            try
-            {
-                StartupRegistration.Set(!StartupRegistration.IsEnabled);
-            }
-            catch (Exception)
-            {
-                // Registry denied: the item's check mark stays truthful below.
-            }
-            _startAtLogin!.Checked = StartupRegistration.IsEnabled;
-        }))
-        { Checked = StartupRegistration.IsEnabled };
-
-        _autoRefresh = new PopupMenuItem("Refresh when transcripts change", (_, _) => onUi(() => _autoRefresh!.Checked = toggleAutoRefresh()))
-        { Checked = autoRefresh };
-
-        _tray.ContextMenu = new PopupMenu
-        {
-            Items =
-            {
-                new PopupMenuItem("Open AI Usage", (_, _) => onUi(open)),
-                new PopupMenuItem("Refresh now", (_, _) => onUi(refresh)),
-                new PopupMenuSeparator(),
-                _autoRefresh,
-                _startAtLogin,
-                new PopupMenuSeparator(),
-                new PopupMenuItem("Exit", (_, _) => onUi(exit)),
-            },
-        };
+        var menu = new PopupMenu();
+        foreach (var item in TrayMenu.Build(spec)) Add(menu.Items, item, onUi);
+        _tray.ContextMenu = menu;
 
         _tray.MessageWindow.MouseEventReceived += (_, e) =>
         {
-            if (e.MouseEvent is MouseEvent.IconLeftMouseUp or MouseEvent.IconDoubleClick) onUi(open);
+            if (e.MouseEvent is MouseEvent.IconLeftMouseUp or MouseEvent.IconDoubleClick) onUi(spec.Open);
         };
         _tray.Create();
+        // Without this the right-click menu ignores the app's light or dark theme.
         MenuTheme.Allow(_tray.MessageWindow.Handle);
     }
 
-    /// <summary>Keeps the menu's check marks true if they were changed in the window.</summary>
-    public void SyncChecks(bool autoRefresh)
+    private void Add(ICollection<PopupItem> items, TrayItem item, Action<Action> onUi)
     {
-        _autoRefresh.Checked = autoRefresh;
-        _startAtLogin.Checked = StartupRegistration.IsEnabled;
-    }
-
-    /// <summary>
-    /// "Claude Code today: $12.34", an agent's tooltip line, all worded alike
-    /// by the owner's choice (2026-10-28); Codex's used to add "(API-equiv.)".
-    /// Null when the agent has nothing to show.
-    /// </summary>
-    public static string? Line(ProviderMeta meta, UsageReport report)
-    {
-        if (ReportState.IsEmpty(report)) return null;
-        var today = DayRanges.Today(report);
-        var cost = report.Daily.FirstOrDefault(d => d.Date == today)?.Combined.CostUsd ?? 0;
-        return $"{meta.Label} today: {Format.Usd(cost)}";
-    }
-
-    /// <summary>Shows the agents' lines, in the agents' own order.</summary>
-    public void ShowLines(IReadOnlyDictionary<ProviderId, string> lines)
-    {
-        var all = new List<string> { "AI Usage" };
-        foreach (var meta in Providers.All)
+        switch (item.Kind)
         {
-            if (lines.TryGetValue(meta.Id, out var line)) all.Add(line);
+            case TrayItemKind.Separator:
+                items.Add(new PopupMenuSeparator());
+                break;
+            case TrayItemKind.Submenu:
+                var sub = new PopupSubMenu(item.Text);
+                foreach (var child in item.Items) Add(sub.Items, child, onUi);
+                items.Add(sub);
+                break;
+            case TrayItemKind.Toggle:
+                PopupMenuItem? toggle = null;
+                toggle = new PopupMenuItem(item.Text, (_, _) => onUi(() =>
+                {
+                    item.Run!();
+                    toggle!.Checked = item.Checked!();
+                }))
+                { Checked = item.Checked!() };
+                _toggles.Add((toggle, item.Checked!));
+                items.Add(toggle);
+                break;
+            default:
+                // The first item is what a double-click runs.
+                items.Add(new PopupMenuItem(item.Text, (_, _) => onUi(item.Run!)));
+                break;
         }
-        // The shell truncates a tray tooltip at 127 characters.
-        var text = string.Join("\n", all);
+    }
+
+    /// <summary>Re-reads every toggle, after a setting changed somewhere else.</summary>
+    public void SyncChecks()
+    {
+        foreach (var (item, isChecked) in _toggles) item.Checked = isChecked();
+    }
+
+    /// <summary>The app name, then up to a few lines of live status. The shell cuts a tooltip at 127 characters.</summary>
+    public void ShowStatus(params string[] lines)
+    {
+        var text = string.Join("\n", new[] { _appName }.Concat(lines.Where(l => l.Length > 0)));
         _tray.UpdateToolTip(text.Length > 127 ? text[..127] : text);
     }
 
-    public void Notify(string title, string message) =>
-        _tray.ShowNotification(title, message, NotificationIcon.Info, null, false, false, false, false, null);
+    public void Notify(string title, string message, bool warning = false) =>
+        _tray.ShowNotification(title, message, warning ? NotificationIcon.Warning : NotificationIcon.Info, null, false, false, false, false, null);
 
     public void Dispose()
     {

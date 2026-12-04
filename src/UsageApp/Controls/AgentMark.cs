@@ -33,7 +33,7 @@ public static class AgentMark
     /// is drawn black: OpenAI's own black variant of the same mark.
     /// </summary>
     public static async Task Load(Image mark, string file, bool blackOnLight) =>
-        mark.Source = await ImageLoader.LoadAsync(file, mark.Width, mark.XamlRoot?.RasterizationScale ?? 1, black: blackOnLight && Palette.IsLight);
+        mark.Source = await ImageLoader.LoadAsync(file, mark.Width, mark.XamlRoot?.RasterizationScale ?? 1, black: blackOnLight && OnyxTheme.IsLight);
 
     /// <summary>A mark in a square <paramref name="footprint"/> wide, for a page. Pages rebuild on a theme change, which reloads it.</summary>
     public static FrameworkElement Create(ProviderId id, double footprint)

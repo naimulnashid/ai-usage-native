@@ -108,13 +108,23 @@ public class ViewTests
     }
 
     [Fact]
-    public void TheHeatmapStripIs26WeeksEndingToday()
+    public void TheHeatmapBlockIs26WeeksEndingToday()
     {
         var today = new DateOnly(2026, 8, 10); // a Monday
-        var layout = Heatmap.Recent([], today, DayOfWeek.Monday);
-        var strip = Assert.Single(layout.Strips);
-        Assert.Equal(26 * 7, strip.Cells.Count);
-        Assert.Equal("2026-08-10", strip.LastDate);
-        Assert.All(strip.Cells.Where(c => c.Outside), c => Assert.True(string.CompareOrdinal(c.Date, "2026-08-10") > 0));
+        var block = Heatmap.Recent([], today, DayOfWeek.Monday);
+        Assert.Equal(26 * 7, block.Cells.Count);
+        Assert.Equal("2026-08-10", block.Last);
+        Assert.All(block.Cells.Where(c => c.Hidden), c => Assert.True(string.CompareOrdinal(c.Date, "2026-08-10") > 0));
+    }
+
+    [Fact]
+    public void DatesAreWordedOnChartsAndTimesAre24Hour()
+    {
+        Assert.Equal("19 Aug", Format.DateShort("2026-08-19"));
+        Assert.Equal("Wednesday, 19 August 2026", Format.DateLong("2026-08-19"));
+        Assert.Equal("19 Aug 2026", Format.DateStamp("2026-08-19"));
+        Assert.Equal("15:00", Format.Hour(15));
+        Assert.Equal("$0", Format.UsdTick(0));
+        Assert.Equal("$1.5", Format.UsdTick(1.5));
     }
 }

@@ -1,16 +1,17 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using UsageApp.Theme;
 using UsageCore.Model;
 using UsageCore.View;
 using Windows.Foundation;
 
-namespace UsageApp.Charts;
+namespace UsageApp.Charting;
 
 /// <summary>
-/// Daily columns stacked by model - tokens or spend.
+/// Daily columns stacked by model - tokens or spend. The app's own chart on
+/// Onyx's kit: Onyx has no stacked column chart, and here the order and the
+/// shade carry the price.
 /// </summary>
 /// <remarks>
 /// Bands are ordered most-expensive-first from the bottom, so the darkest
@@ -20,7 +21,7 @@ namespace UsageApp.Charts;
 /// </remarks>
 public sealed class StackedBarChart : ChartSurface
 {
-    private const double Top = 10, Right = 12, Bottom = 4, Left = 4, YAxisWidth = 64, XAxisHeight = 30;
+    private const double Top = 8, Right = 28, Bottom = 4, Left = 4;
 
     private readonly List<DailyEntry> _days;
     private readonly List<string> _models;
@@ -54,28 +55,21 @@ public sealed class StackedBarChart : ChartSurface
     protected override void Draw(bool animate)
     {
         _bands.Clear();
-        var plotLeft = Left + YAxisWidth;
+        var plotLeft = Left + ChartKit.YAxisWidth;
         var plotRight = W - Right;
         _plotTop = Top;
-        _plotBottom = H - Bottom - XAxisHeight;
+        _plotBottom = H - Bottom - ChartKit.XAxisHeight;
         var plotW = Math.Max(1, plotRight - plotLeft);
         var plotH = Math.Max(1, _plotBottom - _plotTop);
 
         var maxTotal = _days.Count == 0 ? 0 : _days.Max(d => _models.Sum(m => ValueOf(d, m)));
-        var ticks = ChartKit.NiceTicks(maxTotal);
-        var top = ticks[^1];
+        var top = ChartKit.YGrid(Plot, maxTotal, _axisFormat, plotLeft, plotRight, _plotTop, _plotBottom);
         double Y(double v) => _plotBottom - (top > 0 ? v / top : 0) * plotH;
 
-        foreach (var tick in ticks)
-        {
-            Canvas.Children.Add(ChartKit.HLine(plotLeft, plotRight, Y(tick), Palette.BorderBrush));
-            ChartKit.Label(Canvas, _axisFormat(tick), plotLeft - 8, Y(tick), 1);
-        }
-
         // The hover wash sits behind the bars.
-        _wash = new Rectangle { Fill = Palette.HoverWashBrush, Visibility = Visibility.Collapsed, Height = plotH };
+        _wash = new Rectangle { Fill = OnyxTheme.ChartCursorBrush, Visibility = Visibility.Collapsed, Height = plotH };
         Microsoft.UI.Xaml.Controls.Canvas.SetTop(_wash, _plotTop);
-        Canvas.Children.Add(_wash);
+        Plot.Children.Add(_wash);
 
         var n = _days.Count;
         var band = plotW / Math.Max(1, n);
@@ -99,45 +93,18 @@ public sealed class StackedBarChart : ChartSurface
                 {
                     Width = barW,
                     Height = Math.Max(0, y0 - y1),
-                    Fill = Palette.ModelBrush(model),
+                    Fill = AgentTheme.ModelBrush(model),
                 };
                 Microsoft.UI.Xaml.Controls.Canvas.SetLeft(rect, x + gap);
                 Microsoft.UI.Xaml.Controls.Canvas.SetTop(rect, y1);
                 bars.Children.Add(rect);
             }
         }
-        Canvas.Children.Add(bars);
-        Canvas.Children.Add(ChartKit.HLine(plotLeft, plotRight, _plotBottom, Palette.BorderBrush));
+        Plot.Children.Add(bars);
 
-        var labels = _days.Select(d => Format.DateShort(d.Date)).ToList();
         var centres = Enumerable.Range(0, n).Select(i => plotLeft + (i + 0.5) * band).ToList();
-        var labelWidths = labels.Select(l => ChartKit.MeasureText(l)).ToList();
-        var keep = ChartKit.ThinLabels(centres, labelWidths, 20, 0, W);
-        for (var i = 0; i < n; i++)
-        {
-            if (keep.Contains(i)) ChartKit.Label(Canvas, labels[i], ChartKit.ClampCentre(centres[i], labelWidths[i], 0, W), _plotBottom + 6 + 11, 0);
-        }
-
-        if (animate) Grow(bars, _plotBottom);
-    }
-
-    /// <summary>The columns rise from the baseline.</summary>
-    private static void Grow(UIElement bars, double baseline)
-    {
-        var scale = new ScaleTransform { ScaleY = 0, CenterY = baseline };
-        bars.RenderTransform = scale;
-        var story = new Storyboard();
-        var grow = new DoubleAnimation
-        {
-            From = 0,
-            To = 1,
-            Duration = new Duration(TimeSpan.FromMilliseconds(850)),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        Storyboard.SetTarget(grow, scale);
-        Storyboard.SetTargetProperty(grow, "ScaleY");
-        story.Children.Add(grow);
-        story.Begin();
+        ChartKit.CategoryLabels(Plot, [.. _days.Select(d => Format.DateShort(d.Date))], centres, _plotBottom + ChartKit.XAxisHeight / 2 + 2, 0, W);
+        if (animate) ChartKit.GrowUp(bars, _plotBottom);
     }
 
     protected override void OnHover(Point at)
@@ -159,20 +126,15 @@ public sealed class StackedBarChart : ChartSurface
             .Where(e => e.Value > 0)
             .OrderByDescending(e => e.Value)
             .ToList();
-        var body = ChartTooltip.Stack();
-        body.MinWidth = 220;
-        var title = ChartTooltip.Title(Format.DateLong(day.Date));
-        title.Margin = new Thickness(0, 0, 0, 9);
-        body.Children.Add(title);
-        foreach (var (model, value) in entries)
-        {
-            body.Children.Add(ChartTooltip.Row(Palette.ModelColor(model), Format.Model(model), _valueFormat(value)));
-        }
+        var total = entries.Sum(e => e.Value);
         // A window has a column for every day, idle ones included.
-        body.Children.Add(entries.Count == 0
-            ? ChartTooltip.TotalRow("No activity", null)
-            : ChartTooltip.TotalRow("Total", _valueFormat(entries.Sum(e => e.Value))));
-        Tooltip.Show(body, at);
+        if (entries.Count == 0)
+        {
+            Tooltip.Show(at, Format.DateLong(day.Date), note: "No activity");
+            return;
+        }
+        Tooltip.Show(at, Format.DateLong(day.Date), _valueFormat(total), rows:
+            [.. entries.Select(e => new TooltipRow(Format.Model(e.Model), _valueFormat(e.Value), Charts.FormatShare(Charts.ShareOf(e.Value, total)), AgentTheme.ModelColor(e.Model)))]);
     }
 
     protected override void ClearHover()

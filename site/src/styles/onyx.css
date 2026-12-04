@@ -1,6 +1,3 @@
-/* Copied unchanged from the Onyx design system (the Onyx design system's dist/web/onyx.css,
-   2026-10-21). Onyx is meant to be copied, not linked: refresh this file from there, never edit it here. */
-
 /* Onyx design tokens. Generated from tokens/tokens.json by scripts/build.mjs. Do not edit by hand.
  *
  * Themes: dark on :root and [data-theme="dark"]; light on [data-theme="light"],
@@ -21,7 +18,7 @@
   --border-input: #5d5d64;
   --text: #f5f5f7;
   --text-dim: #a1a1aa;
-  --text-faint: #7c7c88;
+  --text-faint: #7d7d89;
   --accent-blue: #2f80ed;
   --accent-blue-bright: #4d97ff;
   --accent-blue-fill: #1570eb;
@@ -89,17 +86,17 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     color-scheme: light;
-    --canvas: #f4f5f7;
+    --canvas: #e6e6ea;
     --surface: #ffffff;
     --surface-hover: #eceff4;
     --surface-inset: #eef0f3;
     --popover: #ffffff;
     --border: #e3e5ea;
     --border-strong: #cfd2d9;
-    --border-input: #8a8a96;
+    --border-input: #80808b;
     --text: #16171a;
     --text-dim: #52525b;
-    --text-faint: #6b6b76;
+    --text-faint: #64646e;
     --accent-blue: #1664d9;
     --accent-blue-bright: #0f5bc4;
     --accent-blue-fill: #1664d9;
@@ -167,17 +164,17 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --canvas: #f4f5f7;
+  --canvas: #e6e6ea;
   --surface: #ffffff;
   --surface-hover: #eceff4;
   --surface-inset: #eef0f3;
   --popover: #ffffff;
   --border: #e3e5ea;
   --border-strong: #cfd2d9;
-  --border-input: #8a8a96;
+  --border-input: #80808b;
   --text: #16171a;
   --text-dim: #52525b;
-  --text-faint: #6b6b76;
+  --text-faint: #64646e;
   --accent-blue: #1664d9;
   --accent-blue-bright: #0f5bc4;
   --accent-blue-fill: #1664d9;
@@ -263,6 +260,7 @@
   --dur-slow: 250ms;
   --dur-count: 900ms;
   --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+  --content-max: 1480px;
   --side-w: 232px;
   --side-w-collapsed: 62px;
   --topbar-min-h: 61px;
@@ -271,6 +269,16 @@
   --hm-cell-min: 11px;
   --font-sans: Geist, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Geist Mono", "Cascadia Mono", ui-monospace, monospace;
+  /* The type scale. A stylesheet sets font-size only through these. */
+  --fs-hero: 5.4rem;
+  --fs-stat: 3rem;
+  --fs-h1: 2.2rem;
+  --fs-h2: 1.3rem;
+  --fs-body: 1.0625rem;
+  --fs-small: 0.9375rem;
+  --fs-label: 0.8125rem;
+  --fs-caption: 0.8125rem;
+  --fs-mono: 0.9375rem;
 }
 
 /* Accent registry. Each block re-points the six accent roles (and the focus ring).
@@ -376,6 +384,13 @@
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
+}
+
+.onyx-caption {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-weight: 400;
 }
 
 .onyx-mono {

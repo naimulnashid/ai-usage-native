@@ -2,7 +2,7 @@
 #:property PublishAot=false
 // Converts PNG screenshots to WebP for the README.
 //
-//   dotnet run tools/to-webp.cs -- <in.png> <out.webp> [<in.png> <out.webp> ...]
+//   dotnet run scripts/to-webp.cs -- <in.png> <out.webp> [<in.png> <out.webp> ...]
 //
 // A full-page capture is thousands of pixels tall; as PNG the overview alone
 // is several MB. Lossy WebP at this quality keeps small text and one-pixel
@@ -13,7 +13,7 @@ using SkiaSharp;
 const int Quality = 88;
 if (args.Length == 0 || args.Length % 2 != 0)
 {
-    Console.Error.WriteLine("usage: dotnet run tools/to-webp.cs -- <in.png> <out.webp> [...]");
+    Console.Error.WriteLine("usage: dotnet run scripts/to-webp.cs -- <in.png> <out.webp> [...]");
     return 1;
 }
 for (var i = 0; i < args.Length; i += 2)

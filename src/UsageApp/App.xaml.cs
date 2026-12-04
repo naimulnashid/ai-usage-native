@@ -98,7 +98,7 @@ public partial class App : Application
         // The tray has one line per agent; "All agents" is not one.
         if (id == ProviderId.Combined || !_linked || _state!.For(id).Report is not { } report) return;
         var meta = Providers.Get(id);
-        var line = TrayHost.Line(meta, report) ?? "";
+        var line = TrayLines.Line(meta, report) ?? "";
         if (_sentLines.TryGetValue(id, out var sent) && sent == line) return;
         _sentLines[id] = line;
         _linked = TrayLink.Send("tip", meta.Slug, line);

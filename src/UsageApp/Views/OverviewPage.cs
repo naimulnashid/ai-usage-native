@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using UsageApp.Charts;
+using UsageApp.Charting;
 using UsageApp.Controls;
 using UsageApp.Theme;
 using UsageCore.Model;
@@ -22,12 +22,9 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var data = ctx.State.Current;
         var page = new StackPanel { Padding = new Thickness(0, 34, 0, 0) };
 
-        if (data.Report is null)
-        {
-            if (data.Error is not null && !data.Loading) return ErrorView(meta, data.Error);
-            return Loading();
-        }
-        var report = data.Report;
+        if (data.Report is null && data.Error is not null && !data.Loading) return ErrorView(meta, data.Error);
+        // Before the first read: the page itself, built from stand-in data and turned into shapes.
+        var report = Placeholder.Real(data.Report) ?? Placeholder.Report(meta.Id);
         if (ReportState.IsEmpty(report))
         {
             page.Children.Add(Parts.EmptyState(meta, report.Diagnostics.Warnings));
@@ -50,10 +47,10 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         if (report.Coverage is { EarliestDate: { } from, LatestDate: { } to } coverage)
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 10, 0, 0) };
-            line.Children.Add(Ui.Text($"{Format.DateShort(from)} – {Format.DateShort(to)}", 13.5, 400, Palette.TextFaintBrush));
+            line.Children.Add(Ui.Text($"{Format.DateShort(from)} – {Format.DateShort(to)}", TextStyle.Small, 400, OnyxTheme.TextFaintBrush));
             if (coverage.Restored)
             {
-                var badge = Ui.Pill($"{Format.Count(coverage.ArchivedOnlyDays)} archived", Palette.TextMutedBrush, Palette.BorderBrightBrush);
+                var badge = Ui.Pill($"{Format.Count(coverage.ArchivedOnlyDays)} archived", OnyxTheme.TextDimBrush, OnyxTheme.BorderStrongBrush);
                 Ui.SetTip(badge, $"{coverage.ArchivedOnlyDays} earlier {(coverage.ArchivedOnlyDays == 1 ? "day is" : "days are")} kept from this app's own archive. {(meta.IsCombined ? "Every agent has" : $"{meta.Label} has")} already deleted those transcripts, so the numbers come from what was recorded before they went.");
                 line.Children.Add(badge);
             }
@@ -78,23 +75,22 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         if (report.Projects.FirstOrDefault() is { } top)
         {
             var box = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
-            var caption = Ui.Text("Largest project", 13, 400, Palette.TextFaintBrush);
+            var caption = Ui.Text("Largest project", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
             caption.HorizontalAlignment = HorizontalAlignment.Right;
             box.Children.Add(caption);
-            var line = new TextBlock { FontFamily = Fonts.Sans, FontSize = 16, FontWeight = Fonts.Weight(600), Foreground = Palette.TextBrush, HorizontalAlignment = HorizontalAlignment.Right };
+            var line = new TextBlock { FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Body), FontWeight = OnyxFonts.Weight(600), Foreground = OnyxTheme.TextBrush, HorizontalAlignment = HorizontalAlignment.Right };
             line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = top.Name + " " });
-            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.Usd(top.Combined.CostUsd), Foreground = Palette.Accent });
+            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.Usd(top.Combined.CostUsd), Foreground = OnyxTheme.AccentBrush });
             box.Children.Add(line);
             largest = box;
         }
-        var spend = Ui.Panel("Daily combined spend", $"All models, all projects. {meta.SpikeNote}", largest,
-            daily.Any(d => Dates.IsDayKey(d.Date)) ? new SpendAreaChart(daily.Where(d => Dates.IsDayKey(d.Date)).ToList()) : Parts.NoDaysInRange(daily, DayRange.All));
+        var spend = Parts.SpendPanel([.. daily.Where(d => Dates.IsDayKey(d.Date))], daily, largest);
         Ui.Rise(spend, 100);
         page.Children.Add(spend);
         if (report.Agents is { } shares) page.Children.Add(Parts.AgentPanel(shares, daily, DayRanges.Today(report), DayRange.Last30));
 
         // ---- Cost by model -------------------------------------------------------
-        page.Children.Add(CostPanel(report, global.PerModel, "Estimated spend per model across every project."));
+        page.Children.Add(CostPanel(report, global.PerModel));
 
         // ---- Activity: the cards, the heat map, then the daily charts ----------
         page.Children.Add(Ui.SectionTitle("Activity"));
@@ -104,17 +100,17 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var today = DayRanges.Today(report);
         page.Children.Add(ProjectPanel(report, today));
         page.Children.Add(Parts.StackedPanel("Daily tokens by model",
-            "Stacked by model, most expensive at the bottom — so the darker the base of a column, the more of that day went on premium tokens.",
+            Parts.StackedNote,
             daily, today, spend: false));
         page.Children.Add(Parts.StackedPanel("Daily spend by model",
-            "The same columns priced instead of counted — so a day that looks modest above and tall here went on the expensive models.",
+            Parts.StackedNote,
             daily, today, spend: true));
 
         // ---- The detail tables: tokens, then the rates behind the costs --------
         page.Children.Add(TokenPanel(meta, global.PerModel, global.Combined));
         // Prices are set per agent, each against its own rate card; All agents has none of its own.
         if (!meta.IsCombined) page.Children.Add(Ui.Panel("Model prices", ModelPrices.Subtitle, null, ModelPrices.Table(ctx, global.PerModel, report.ModelRates)));
-        return page;
+        return Placeholder.Real(data.Report) is null ? Skeleton.Apply(page) : page;
     }
 
     /// <summary>How many projects get a band of their own; the rest, and every hidden one, are Other.</summary>
@@ -133,9 +129,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             Content = ProjectChart(report, DayRange.Last30, today),
         };
         var picker = RangePicker.Create("Days shown in Daily spend by project", range => body.Content = ProjectChart(report, range, today), DayRange.Last30, RangePicker.ProjectRanges);
-        var panel = Ui.Panel("Daily spend by project",
-            "Each project in its own colour, largest at the bottom. The top eight over the days shown get a band; the rest are summed into Other.",
-            picker, body);
+        var panel = Ui.Panel("Daily spend by project", null, picker, body);
         Ui.Rise(panel, 65);
         return panel;
     }
@@ -163,17 +157,17 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var banded = collapse ? ranked.Take(MaxProjectBands).ToList() : ranked;
         var rest = collapse ? ranked.Skip(MaxProjectBands).Concat(hiddenOnes).ToList() : [];
 
-        var series = banded.Select(x => new ProjectSeries(x.Project.Id, x.Project.Name, Palette.Hex(colors[x.Project.Id].Hex), x.Values, 1)).ToList();
+        var series = banded.Select(x => new ProjectSeries(x.Project.Id, x.Project.Name, colors[x.Project.Id].Hex, x.Values, 1)).ToList();
         if (rest.Count > 0)
         {
             var sums = new double[days.Count];
             foreach (var x in rest) for (var i = 0; i < sums.Length; i++) sums[i] += x.Values[i];
-            series.Add(new ProjectSeries(null, hiddenOnes.Count == rest.Count ? "Hidden" : "Other", Palette.OthersColor, sums, rest.Count));
+            series.Add(new ProjectSeries(null, hiddenOnes.Count == rest.Count ? "Hidden" : "Others", null, sums, rest.Count));
         }
         if (series.Count == 0) return Parts.NoDaysInRange(report.Daily, range);
 
         var stack = new StackPanel();
-        stack.Children.Add(new ProjectAreaChart(days.Select(d => d.Date).ToList(), series));
+        stack.Children.Add(ProjectStack.Chart([.. days.Select(d => d.Date)], series));
         stack.Children.Add(ProjectLegend(series));
         return stack;
     }
@@ -189,27 +183,26 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         foreach (var s in series)
         {
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            content.Children.Add(Ui.Swatch(s.Color));
+            content.Children.Add(Ui.Swatch(OnyxTheme.Parse(s.Color) ?? OnyxTheme.SeriesOtherColor));
             content.Children.Add(s.Id is not null
                 ? ProjectLogoView.Create(s.Name, ctx.Logos.PathFor(ctx.State.Provider, s.Name), 18)
-                : Ui.Text($"+{s.Projects}", 11.5, 620, Palette.TextFaintBrush, numeric: true, selectable: false));
-            var name = Ui.Text(s.Name, 14, 560, selectable: false);
+                : Ui.Text($"+{s.Projects}", TextStyle.Caption, 620, OnyxTheme.TextFaintBrush, numeric: true, selectable: false));
+            var name = Ui.Text(s.Name, TextStyle.Small, 560, selectable: false);
             name.VerticalAlignment = VerticalAlignment.Center;
             content.Children.Add(name);
-            var chip = new Border
+            var chip = Ui.PillShape(new Border
             {
                 Child = content,
                 Padding = new Thickness(9, 5, 11, 5),
-                CornerRadius = new CornerRadius(15),
                 BorderThickness = new Thickness(1),
-                BorderBrush = Palette.BorderBrush,
-                Background = Palette.SurfaceBrush,
-            };
+                BorderBrush = OnyxTheme.BorderBrush,
+                Background = OnyxTheme.SurfaceBrush,
+            });
             if (s.Id is { } id)
             {
                 Ui.HoverLift(chip, 1);
-                chip.PointerEntered += (_, _) => chip.Background = Palette.SurfaceHoverBrush;
-                chip.PointerExited += (_, _) => chip.Background = Palette.SurfaceBrush;
+                chip.PointerEntered += (_, _) => chip.Background = OnyxTheme.SurfaceHoverBrush;
+                chip.PointerExited += (_, _) => chip.Background = OnyxTheme.SurfaceBrush;
                 chip.Tapped += (_, _) => ctx.Navigate(new Route(PageKind.Project, id));
                 chip.IsTabStop = true;
                 chip.UseSystemFocusVisuals = true;
@@ -230,20 +223,18 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             Child = panel,
             Margin = new Thickness(0, 18, 0, 0),
             Padding = new Thickness(0, 16, 0, 0),
-            BorderBrush = Palette.BorderBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(0, 1, 0, 0),
         };
     }
 
     /// <summary>The Cost by model panel, with where the rates came from. Shared with a project page.</summary>
-    internal static Border CostPanel(UsageReport report, IReadOnlyDictionary<string, UsageCell> perModel, string lead)
+    internal static Border CostPanel(UsageReport report, IReadOnlyDictionary<string, UsageCell> perModel)
     {
-        var costChart = new CostByModelChart(perModel);
         var rateNote = report.PricingLastVerified is { } verified
-            ? $" Rates from {(report.PricingSource == "built-in" ? "the built-in rate card" : $"`{report.PricingSource}`")}, last verified {Format.DateStamp(verified)}."
-            : "";
-        var panel = Ui.Panel("Cost by model", lead + rateNote, null,
-            costChart.IsEmpty ? Ui.Text("No model usage found.", 15, 400, Palette.TextFaintBrush) : costChart);
+            ? $"Rates from {(report.PricingSource == "built-in" ? "the built-in rate card" : $"`{report.PricingSource}`")}, last verified {Format.DateStamp(verified)}."
+            : null;
+        var panel = Ui.Panel("Cost by model", rateNote, null, Parts.CostChart(perModel));
         Ui.Rise(panel, 140);
         return panel;
     }
@@ -271,52 +262,25 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         {
             var pct = (recent - previous) / previous * 100;
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            line.Children.Add(Ui.Text($"{(pct > 0 ? "↑" : "↓")} {Math.Abs(pct):0}%", 19, 640, pct > 0 ? Palette.WarnBrush : Palette.GoodBrush, numeric: true));
-            var vs = Ui.Text("vs previous 7 days", 14, 400, Palette.TextFaintBrush);
+            line.Children.Add(Ui.Text($"{(pct > 0 ? "↑" : "↓")} {Math.Abs(pct):0}%", TextStyle.H2, 640, pct > 0 ? OnyxTheme.DangerBrush : OnyxTheme.SuccessBrush, numeric: true));
+            var vs = Ui.Text("vs previous 7 days", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
             vs.VerticalAlignment = VerticalAlignment.Center;
             line.Children.Add(vs);
             trend = line;
         }
 
-        var today = Heatmap.Today(report);
-        var first = Heatmap.FirstDay(report.Settings.WeekStartsOn);
-        var layout = Heatmap.Recent(daily, today, first);
         // Always offered, by the owner's choice: it used to appear only once
         // some day was older than the strip, a control that came and went.
-        var expand = Ui.Button("Expand", fontSize: 13.5, padding: new Thickness(14, 5, 14, 5));
+        var expand = Ui.Button("Expand", padding: new Thickness(14, 5, 14, 5));
         expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity, projectId));
-        var figure = HeatmapFigure.Build(layout, report.Settings.WeekStartsOn, "in the last 6 months", labelStrips: false, expand);
-        // The ramp runs toward "more" against each theme's own ground: brighter
-        // on the dark one, darker on the light one.
-        return Ui.Panel("Daily activity", $"Spend per day over the last 6 months. {Parts.HeatNote}", trend, figure);
-    }
-
-    public static UIElement Loading()
-    {
-        var page = new StackPanel { Padding = new Thickness(0, 34, 0, 0) };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(page, "Loading the dashboard");
-        var ring = new ProgressRing { IsActive = true, Width = 28, Height = 28, Foreground = Palette.Accent, Margin = new Thickness(0, 0, 0, 16), HorizontalAlignment = HorizontalAlignment.Left };
-        page.Children.Add(ring);
-        // The page's own sections, in order: headline, daily spend, cost by
-        // model, the Activity title and its cards, the heat map.
-        page.Children.Add(Parts.Skeleton(269));
-        page.Children.Add(Parts.Skeleton(433));
-        page.Children.Add(Parts.Skeleton(393));
-        page.Children.Add(Parts.Skeleton(13, 110, 18));
-        // The score grid's own column steps, so the placeholder wraps as it does.
-        var grid = new FitGrid(width => width > 900 ? 4 : width > 450 ? 2 : 1) { Gap = 14, Margin = new Thickness(0, 0, 0, 26) };
-        for (var i = 0; i < 12; i++) grid.Children.Add(Parts.Skeleton(128, bottom: 0));
-        page.Children.Add(grid);
-        page.Children.Add(Parts.Skeleton(457));
-        return page;
+        return Ui.Panel("Daily activity", null, trend, HeatmapFigure.Recent(report, daily, expand));
     }
 
     public static UIElement ErrorView(UsageCore.ProviderMeta meta, string error)
     {
         var page = new StackPanel { Padding = new Thickness(0, 34, 0, 0) };
         page.Children.Add(Parts.Notice(Ui.Paragraph(
-            $"Could not read your {meta.Label} transcripts. {error}\nExpected them under `{meta.TranscriptHint}`. Set `{meta.TranscriptEnvVar}` if yours live elsewhere, then hit Refresh.",
-            14.5, Palette.TextMutedBrush)));
+            $"Could not read your {meta.Label} transcripts. {error}\nExpected them under `{meta.TranscriptHint}`. Set `{meta.TranscriptEnvVar}` if yours live elsewhere, then hit Refresh.", OnyxTheme.TextDimBrush)));
         return page;
     }
 }

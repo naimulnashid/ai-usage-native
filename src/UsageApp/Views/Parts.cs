@@ -1,12 +1,13 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using UsageApp.Charts;
+using UsageApp.Charting;
 using UsageApp.Controls;
 using UsageApp.Theme;
 using UsageCore;
 using UsageCore.Model;
 using UsageCore.Parsing;
 using UsageCore.View;
+using Column = UsageApp.Controls.Column;
 
 namespace UsageApp.Views;
 
@@ -21,17 +22,10 @@ public static class Parts
 
     public static (string, string) Runtime => ("About runtime", RuntimeTip);
 
-    /// <summary>The heat map's key in words: its light ramp darkens with spend, the dark one brightens.</summary>
-    public static string HeatNote => $"{(Palette.IsLight ? "Darker" : "Brighter")} means a more expensive day.";
 
     /* ------------------------------------------------------------ Headline */
 
-    /// <summary>
-    /// The headline card's three columns: the money figure, total tokens, total
-    /// runtime. The money figure is as large as it always was UNLESS its own
-    /// length would not fit beside the two side columns, and then exactly as
-    /// small as it needs - a fixed size overflowed the card at five figures.
-    /// </summary>
+    /// <summary>The headline card's three columns: the money figure, total tokens, total runtime.</summary>
     public static Grid HeadlineGrid(ProviderMeta meta, double cost, IReadOnlyList<UIElement> costExtras, (string Value, string Sub) tokens, (string Value, string Sub) runtime, UsageCell combined)
     {
         var grid = new Grid { ColumnSpacing = 44 };
@@ -44,13 +38,12 @@ public static class Parts
         label.Margin = new Thickness(0, 0, 0, 10);
         first.Children.Add(label);
         var costText = Format.Usd(cost);
-        var value = Ui.Text(costText, 80, 680, Palette.Accent, -0.035, numeric: true);
+        // The hero figure is accent-bright (Onyx: tokens, "Type"), with no glow:
+        // the composition glow drew a stale, sharp outline once the figure was sized.
+        var value = Ui.Text(costText, TextStyle.Hero, 680, OnyxTheme.AccentBrightBrush, -0.035, numeric: true);
         value.LineHeight = 0;
         CountUp.Apply(value, cost, v => Format.Usd(v));
-        var accent = Palette.AccentColor;
-        // The original's text-shadow: 60px of the accent at 28%. Dark theme
-        // only - a glow is light on dark, and on white it is a smudge.
-        first.Children.Add(Palette.IsLight ? value : Ui.Glow(value, Windows.UI.Color.FromArgb(71, accent.R, accent.G, accent.B)));
+        first.Children.Add(value);
         foreach (var extra in costExtras) first.Children.Add(extra);
         grid.Children.Add(first);
 
@@ -61,33 +54,30 @@ public static class Parts
         Grid.SetColumn(runtimeCol, 2);
         grid.Children.Add(runtimeCol);
 
-        // Size the figure to the card, as the original's container query did.
+        // The figure is the hero style, and shrinks to its own column when its
+        // length would not fit there, never grows past it (Onyx: ui, "Font
+        // sizes are fixed"). The column, not the grid minus a reserve: the
+        // three columns are fixed star shares (1.35 : 1 : 1), so the first is a
+        // known part of the grid; the reserve form ellipsised the total on a
+        // narrow window ("$86....").
         grid.SizeChanged += (_, e) =>
         {
-            // The window as the page sees it: zoomed in, the page is laid out
-            // narrower (see ZoomBox), and "vw" has to shrink with it.
-            var windowWidth = (grid.XamlRoot?.Size.Width ?? 1400) / Zoom.Level;
-            var side = Math.Clamp(windowWidth * 0.034, 30, 42);
-            var baseSize = Math.Clamp(windowWidth * 0.08, 58, 92);
-            // The figure's own column, not the grid minus a reserve: the three
-            // columns here are fixed star shares (1.35 : 1 : 1), so the first is
-            // a known part of the grid. The reserve form over-promised on a
-            // narrow window - and page zoom makes narrow windows common - so the
-            // total was ellipsised ("$86....").
-            var figureColumn = (e.NewSize.Width - 2 * 44) * 1.35 / 3.35;
-            var fit = figureColumn / (costText.Length * 0.58);
-            value.FontSize = Math.Max(24, Math.Min(baseSize, fit));
+            var columns = e.NewSize.Width - 2 * 44;
+            var fit = columns * 1.35 / 3.35 / (costText.Length * 0.58);
+            value.FontSize = Math.Max(OnyxText.Size(TextStyle.H1), Math.Min(OnyxText.Size(TextStyle.Hero), fit));
             value.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             value.LineHeight = value.FontSize * 1.02;
             foreach (var column in new[] { tokensCol, runtimeCol })
             {
-                if (column.Children[1] is TextBlock sideValue) sideValue.FontSize = side;
+                if (column.Children[1] is not TextBlock side) continue;
+                var sideFit = columns / 3.35 / (Math.Max(side.Text.Length, 6) * 0.58);
+                side.FontSize = Math.Max(OnyxText.Size(TextStyle.H2), Math.Min(OnyxText.Size(TextStyle.Stat), sideFit));
             }
         };
         return grid;
     }
 
-    private static TextBlock SideValue() => Ui.Text("", 38, 620, Palette.TextBrush, -0.02, numeric: true);
+    private static TextBlock SideValue() => Ui.Text("", TextStyle.Stat, 620, OnyxTheme.TextBrush, -0.02, numeric: true);
 
     private static StackPanel SideColumn(string label, string? tip, TextBlock value, string sub)
     {
@@ -97,7 +87,7 @@ public static class Parts
         if (tip is not null) head.Children.Add(Ui.InfoTip($"About {label.ToLowerInvariant()[6..]}", tip));
         column.Children.Add(head);
         column.Children.Add(value);
-        var subText = Ui.Text(sub, 14.5, 400, Palette.TextFaintBrush, wrap: true);
+        var subText = Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextFaintBrush, wrap: true);
         subText.Margin = new Thickness(0, 6, 0, 0);
         column.Children.Add(subText);
         return column;
@@ -105,7 +95,7 @@ public static class Parts
 
     public static TextBlock HeadlineMeta(string text)
     {
-        var meta = Ui.Text(text, 16, 400, Palette.TextMutedBrush, wrap: true);
+        var meta = Ui.Text(text, TextStyle.Body, 400, OnyxTheme.TextDimBrush, wrap: true);
         meta.Margin = new Thickness(0, 14, 0, 0);
         return meta;
     }
@@ -116,7 +106,7 @@ public static class Parts
     public static Windows.UI.Color AgentColor(ProviderId id)
     {
         var meta = Providers.Get(id);
-        return Palette.Hex(Palette.IsLight ? meta.AccentLight : meta.Accent);
+        return AgentTheme.Stored(OnyxTheme.IsLight ? meta.AccentLight : meta.Accent);
     }
 
     /// <summary>
@@ -131,10 +121,10 @@ public static class Parts
         {
             var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             item.Children.Add(AgentMark.Create(share.Provider, 18));
-            var value = Ui.Text(Format.Usd(share.Combined.CostUsd), 16, 600, numeric: true);
+            var value = Ui.Text(Format.Usd(share.Combined.CostUsd), TextStyle.Body, 600, numeric: true);
             value.VerticalAlignment = VerticalAlignment.Center;
             item.Children.Add(value);
-            var pct = Ui.Text(total > 0 ? $"{share.Combined.CostUsd / total * 100:0}%" : "", 14, 400, Palette.TextFaintBrush, numeric: true);
+            var pct = Ui.Text(total > 0 ? $"{share.Combined.CostUsd / total * 100:0}%" : "", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, numeric: true);
             pct.VerticalAlignment = VerticalAlignment.Center;
             item.Children.Add(pct);
             Ui.SetTip(item, $"{Providers.Get(share.Provider).Label} · {Format.Usd(share.Combined.CostUsd)} · {Format.Tokens(share.Combined.TotalTokens)} tokens");
@@ -167,36 +157,35 @@ public static class Parts
             .Where(x => x.Values.Sum() > 0)
             .OrderByDescending(x => x.Values.Sum())
             .ToList();
-        var series = bands.Select(x => new ProjectSeries(null, Providers.Get(x.Provider).Label, AgentColor(x.Provider), x.Values, 1)).ToList();
+        var series = bands.Select(x => new ProjectSeries(x.Provider.ToString(), Providers.Get(x.Provider).Label, AgentTheme.AgentHex(Providers.Get(x.Provider)), x.Values, 1)).ToList();
         if (series.Count == 0) return NoDaysInRange(daily, range);
 
         var stack = new StackPanel();
-        stack.Children.Add(new ProjectAreaChart(days.Select(d => d.Date).ToList(), series));
+        stack.Children.Add(ProjectStack.Chart([.. days.Select(d => d.Date)], series));
         var legend = new CenteredWrapPanel { HorizontalSpacing = 10, VerticalSpacing = 8 };
         foreach (var (s, (provider, _)) in series.Zip(bands))
         {
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            content.Children.Add(Ui.Swatch(s.Color));
+            content.Children.Add(Ui.Swatch(OnyxTheme.Parse(s.Color) ?? OnyxTheme.SeriesOtherColor));
             content.Children.Add(AgentMark.Create(provider, 18));
-            var name = Ui.Text(s.Name, 14, 560, selectable: false);
+            var name = Ui.Text(s.Name, TextStyle.Small, 560, selectable: false);
             name.VerticalAlignment = VerticalAlignment.Center;
             content.Children.Add(name);
-            legend.Children.Add(new Border
+            legend.Children.Add(Ui.PillShape(new Border
             {
                 Child = content,
                 Padding = new Thickness(9, 5, 11, 5),
-                CornerRadius = new CornerRadius(15),
                 BorderThickness = new Thickness(1),
-                BorderBrush = Palette.BorderBrush,
-                Background = Palette.SurfaceBrush,
-            });
+                BorderBrush = OnyxTheme.BorderBrush,
+                Background = OnyxTheme.SurfaceBrush,
+            }));
         }
         stack.Children.Add(new Border
         {
             Child = legend,
             Margin = new Thickness(0, 18, 0, 0),
             Padding = new Thickness(0, 16, 0, 0),
-            BorderBrush = Palette.BorderBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(0, 1, 0, 0),
         });
         return stack;
@@ -265,7 +254,7 @@ public static class Parts
     /// </summary>
     public static StackPanel ModelLegend(IReadOnlyList<string> models, UsageBucket window, bool spend)
     {
-        var legend = new StackPanel { Margin = new Thickness(0, 20, 0, 0), BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 6, 0, 0) };
+        var legend = new StackPanel { Margin = new Thickness(0, 20, 0, 0), BorderBrush = OnyxTheme.BorderBrush, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 6, 0, 0) };
         // Unpriced models show no share on the spend chart, so they go last.
         var rows = models
             .Where(m => window.PerModel.TryGetValue(m, out var c) && (spend ? c.CostUsd > 0 || c.TotalTokens > 0 : c.TotalTokens > 0))
@@ -279,38 +268,38 @@ public static class Parts
             {
                 ColumnSpacing = 18,
                 Padding = new Thickness(4, 10, 4, 10),
-                BorderBrush = Palette.RowBorderBrush,
+                BorderBrush = OnyxTheme.BorderBrush,
                 BorderThickness = new Thickness(0, 0, 0, i == rows.Count - 1 ? 0 : 1),
-                Background = Palette.TransparentBrush,
+                Background = OnyxTheme.TransparentBrush,
             };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 130 });
             if (!spend) row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(62) });
-            row.PointerEntered += (_, _) => row.Background = Palette.SurfaceHoverBrush;
-            row.PointerExited += (_, _) => row.Background = Palette.TransparentBrush;
+            row.PointerEntered += (_, _) => row.Background = OnyxTheme.SurfaceHoverBrush;
+            row.PointerExited += (_, _) => row.Background = OnyxTheme.TransparentBrush;
 
             var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            name.Children.Add(Ui.Swatch(Palette.ModelColor(model)));
-            name.Children.Add(Ui.Text(Format.Model(model), 16, 570));
+            name.Children.Add(Ui.Swatch(AgentTheme.ModelColor(model)));
+            name.Children.Add(Ui.Text(Format.Model(model), TextStyle.Body, 570));
             row.Children.Add(name);
 
             var column = 1;
             if (!spend)
             {
-                var detail = Ui.Text($"{Format.Tokens(cell.Input)} in · {Format.Tokens(cell.Output)} out · {Format.Tokens(cell.CacheRead)} cached", 14, 400, Palette.TextFaintBrush, numeric: true);
+                var detail = Ui.Text($"{Format.Tokens(cell.Input)} in · {Format.Tokens(cell.Output)} out · {Format.Tokens(cell.CacheRead)} cached", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, numeric: true);
                 detail.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(detail, column++);
                 row.Children.Add(detail);
             }
             var denominator = spend ? window.Combined.CostUsd : window.Combined.TotalTokens;
             var share = denominator > 0 ? (spend ? cell.CostUsd : cell.TotalTokens) / denominator * 100 : 0;
-            var figure = Ui.Text(spend ? (cell.Unpriced ? "—" : Format.Usd(cell.CostUsd)) : Format.Tokens(cell.TotalTokens), 15.5, 600, Palette.Accent, numeric: true);
+            var figure = Ui.Text(spend ? (cell.Unpriced ? "—" : Format.Usd(cell.CostUsd)) : Format.Tokens(cell.TotalTokens), TextStyle.Small, 600, OnyxTheme.AccentBrush, numeric: true);
             figure.HorizontalAlignment = HorizontalAlignment.Right;
             figure.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(figure, column++);
             row.Children.Add(figure);
-            var pct = Ui.Text(spend && cell.Unpriced ? "—" : $"{share:0.0}%", 16, 620, Palette.TextBrush, numeric: true);
+            var pct = Ui.Text(spend && cell.Unpriced ? "—" : $"{share:0.0}%", TextStyle.Body, 620, OnyxTheme.TextBrush, numeric: true);
             pct.HorizontalAlignment = HorizontalAlignment.Right;
             pct.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(pct, column);
@@ -318,6 +307,60 @@ public static class Parts
             legend.Children.Add(row);
         }
         return legend;
+    }
+
+    /// <summary>The line under the two stacked model charts: what their order and shades mean.</summary>
+    public const string StackedNote = "Most expensive model at the bottom.";
+
+    /// <summary>
+    /// How far above the mean of the days shown a day's spend must be to be
+    /// marked above trend (Onyx: components, "Points above trend"). Measured
+    /// on the owner's history (2026-12-05): spend comes in bursts, so 2.5
+    /// marked about one day in seven; 3.5 marks one in 13 to 22 across the
+    /// three agents, the nearest to Onyx's one in twenty-five without hiding
+    /// every burst.
+    /// </summary>
+    public const double SpendTrendFactor = 3.5;
+
+    /// <summary>
+    /// Daily combined spend: Onyx's trend line over every day from the first
+    /// to the last, idle days at zero, the days well above trend dotted and
+    /// counted in the subtitle. Shared by the overview and a project page.
+    /// </summary>
+    public static Border SpendPanel(IReadOnlyList<DailyEntry> dated, IReadOnlyList<DailyEntry> daily, UIElement? right)
+    {
+        if (dated.Count == 0) return Ui.Panel("Daily combined spend", null, right, NoDaysInRange(daily, DayRange.All));
+        var byDate = dated.ToDictionary(d => d.Date);
+        var keys = dated.Select(d => d.Date).Order(StringComparer.Ordinal).ToList();
+        var days = new List<DayPoint>();
+        for (var day = Dates.ToDate(keys[0]); day <= Dates.ToDate(keys[^1]); day = day.AddDays(1))
+        {
+            var key = Dates.ToKey(day);
+            days.Add(new DayPoint(key, byDate.TryGetValue(key, out var e) ? e.Combined.CostUsd : 0));
+        }
+        var threshold = Charts.AboveTrendThreshold(days, SpendTrendFactor);
+        var above = days.Count(d => Charts.IsAboveTrend(d.Value, threshold));
+        var chart = new TrendChart(days, v => Format.Usd(v), Format.DateLong, Format.UsdTick, Format.DateShort, SpendTrendFactor,
+            details: d => byDate.TryGetValue(d.Date, out var e)
+                ? new TooltipDetail([new TooltipRow("Tokens", Format.Tokens(e.Combined.TotalTokens)), new TooltipRow("Runtime", Format.Duration(e.Combined.RuntimeSeconds))])
+                : null);
+        return Ui.Panel("Daily combined spend", above == 0 ? null : $"{above} {(above == 1 ? "day" : "days")} well above trend", right, chart);
+    }
+
+    /// <summary>
+    /// Cost by model: Onyx's ranking, each model in its own shade, dearest
+    /// first. An unpriced model has no cost to rank; the Model prices table
+    /// and the notice above flag it.
+    /// </summary>
+    public static UIElement CostChart(IReadOnlyDictionary<string, UsageCell> perModel)
+    {
+        var bars = perModel.Where(kv => !kv.Value.Unpriced && kv.Value.CostUsd > 0)
+            .Select(kv => new RankBar(kv.Key, Format.Model(kv.Key), kv.Value.CostUsd, AgentTheme.ModelHex(kv.Key)))
+            .ToList();
+        if (bars.Count == 0) return Ui.Text("No model usage found.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
+        // Wide enough for the longest name ("auto-review (5.3 Codex)"), capped so the bars keep most of the card.
+        var labelWidth = Math.Clamp(bars.Max(b => ChartKit.MeasureText(b.Name)) + 16, 140, 280);
+        return new RankChart(bars, v => Format.Usd(v), Format.UsdTick, labelWidth, whole: "the priced spend");
     }
 
     /// <summary>What a daily chart says when its window holds nothing.</summary>
@@ -331,7 +374,7 @@ public static class Parts
             var last = DayRanges.LastActiveDate(daily);
             text = $"No activity in the last {days} days." + (last is not null ? $" The most recent was on {Format.DateStamp(last)}." : "");
         }
-        var block = Ui.Text(text, 15, 400, Palette.TextFaintBrush, wrap: true);
+        var block = Ui.Text(text, TextStyle.Small, 400, OnyxTheme.TextFaintBrush, wrap: true);
         block.HorizontalAlignment = HorizontalAlignment.Center;
         block.Margin = new Thickness(0, 40, 0, 40);
         return block;
@@ -344,7 +387,7 @@ public static class Parts
         var models = days.SelectMany(d => d.PerModel.Keys).Distinct().OrderBy(m => m, ModelColors.PriceDescending).ToList();
         if (models.Count == 0) return NoDaysInRange(daily, range);
         var chart = spend
-            ? new StackedBarChart(days, models, c => c.CostUsd, v => Format.Usd(v, compact: true), v => Format.Usd(v), animate: animate)
+            ? new StackedBarChart(days, models, c => c.CostUsd, Format.UsdTick, v => Format.Usd(v), animate: animate)
             : new StackedBarChart(days, models, c => c.TotalTokens, Format.Tokens, Format.Tokens, animate: animate);
         var stack = new StackPanel();
         stack.Children.Add(chart);
@@ -373,7 +416,7 @@ public static class Parts
         var row = new Grid { ColumnSpacing = 13 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var icon = new FontIcon { Glyph = "", FontSize = 16, Foreground = Palette.WarnBrush, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0) };
+        var icon = new FontIcon { Glyph = "", FontSize = 16, Foreground = OnyxTheme.DangerBrush, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0) };
         row.Children.Add(icon);
         Grid.SetColumn((FrameworkElement)content, 1);
         row.Children.Add(content);
@@ -382,8 +425,8 @@ public static class Parts
             Padding = new Thickness(19, 15, 19, 15),
             CornerRadius = new CornerRadius(Ui.RadiusSmall),
             BorderThickness = new Thickness(1),
-            BorderBrush = Palette.WarnBorderBrush,
-            Background = Palette.WarnDimBrush,
+            BorderBrush = OnyxTheme.DangerBrush,
+            Background = OnyxTheme.DangerDimBrush,
             Margin = new Thickness(0, 0, 0, 22),
             Child = row,
         };
@@ -395,8 +438,7 @@ public static class Parts
         if (models.Count == 0) return null;
         var one = models.Count == 1;
         var text = Ui.Paragraph(
-            $"Unpriced model{(one ? "" : "s")}: {string.Join(" ", models.Select(m => $"`{m}`"))}. Tokens are counted but excluded from cost. Set {(one ? "its" : "their")} price in Model prices at the bottom of {(meta.IsCombined ? "its agent's" : "the")} overview.",
-            14.5, Palette.TextMutedBrush);
+            $"Unpriced model{(one ? "" : "s")}: {string.Join(" ", models.Select(m => $"`{m}`"))}. Tokens are counted but excluded from cost. Set {(one ? "its" : "their")} price in Model prices at the bottom of {(meta.IsCombined ? "its agent's" : "the")} overview.", OnyxTheme.TextDimBrush);
         return Notice(text);
     }
 
@@ -410,21 +452,20 @@ public static class Parts
         var stack = new StackPanel { Spacing = 4 };
         stack.Children.Add(Ui.Paragraph(
             (warnings.Count == 1 ? "The parse reported a problem" : $"The parse reported {warnings.Count} problems")
-            + " and carried on. Anything it could not read is missing from the totals below.", 14.5, Palette.TextMutedBrush));
-        foreach (var warning in warnings.Take(4)) stack.Children.Add(Ui.Paragraph("• " + warning, 13.5, Palette.TextMutedBrush));
+            + " and carried on. Anything it could not read is missing from the totals below.", OnyxTheme.TextDimBrush));
+        foreach (var warning in warnings.Take(4)) stack.Children.Add(Ui.Paragraph("• " + warning, OnyxTheme.TextDimBrush));
         return Notice(stack);
     }
 
     /* ------------------------------------------------------- Empty states */
 
     /// <summary>
-    /// The parse worked and found nothing: say which agent, where it looked,
-    /// and how to point it elsewhere - not a page of $0.00.
+    /// The parse worked and found nothing: say which agent, where it looked, /// and how to point it elsewhere - not a page of $0.00.
     /// </summary>
     public static Border EmptyState(ProviderMeta meta, IReadOnlyList<string> warnings)
     {
         var stack = new StackPanel();
-        var title = Ui.Text($"No {meta.Label} usage found yet", 21, 620, spacing: -0.015);
+        var title = Ui.Text($"No {meta.Label} usage found yet", TextStyle.H2, 620, spacing: -0.015);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         stack.Children.Add(title);
         var lead = Ui.Paragraph($"Nothing was found to read, so there is nothing to show. That is the expected state before you have used {meta.Label} — or if its transcripts live somewhere this app did not look.");
@@ -445,10 +486,10 @@ public static class Parts
         for (var i = 0; i < rows.Length; i++)
         {
             facts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var dt = Ui.Text(rows[i].Item1, 14.5, 600, Palette.TextFaintBrush);
+            var dt = Ui.Text(rows[i].Item1, TextStyle.Small, 600, OnyxTheme.TextFaintBrush);
             Grid.SetRow(dt, i);
             facts.Children.Add(dt);
-            var dd = Ui.Paragraph(rows[i].Item2, 14.5, Palette.TextMutedBrush);
+            var dd = Ui.Paragraph(rows[i].Item2, OnyxTheme.TextDimBrush);
             Grid.SetRow(dd, i);
             Grid.SetColumn(dd, 1);
             facts.Children.Add(dd);
@@ -459,13 +500,13 @@ public static class Parts
         {
             var expander = new Expander
             {
-                Header = Ui.Text($"What the parser reported ({warnings.Count})", 13.5, 400, Palette.TextFaintBrush),
+                Header = Ui.Text($"What the parser reported ({warnings.Count})", TextStyle.Small, 400, OnyxTheme.TextFaintBrush),
                 Margin = new Thickness(0, 22, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
             };
             var list = new StackPanel { Spacing = 4 };
-            foreach (var w in warnings.Take(5)) list.Children.Add(Ui.Paragraph("• " + w, 13.5, Palette.TextMutedBrush));
+            foreach (var w in warnings.Take(5)) list.Children.Add(Ui.Paragraph("• " + w, OnyxTheme.TextDimBrush));
             expander.Content = list;
             stack.Children.Add(expander);
         }
@@ -473,19 +514,6 @@ public static class Parts
         card.Margin = new Thickness(0, 0, 0, 22);
         return card;
     }
-
-    /// <summary>A grey placeholder the shape of the section it stands in for.</summary>
-    public static Border Skeleton(double height, double? width = null, double bottom = 22) => new()
-    {
-        Height = height,
-        Width = width ?? double.NaN,
-        HorizontalAlignment = width is null ? HorizontalAlignment.Stretch : HorizontalAlignment.Left,
-        CornerRadius = new CornerRadius(Ui.Radius),
-        Background = Palette.SurfaceBrush,
-        BorderBrush = Palette.BorderBrush,
-        BorderThickness = new Thickness(1),
-        Margin = new Thickness(0, 0, 0, bottom),
-    };
 }
 
 /// <summary>Where the rate cards and project files live, for the copy that names them.</summary>

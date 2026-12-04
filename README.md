@@ -63,7 +63,7 @@ the three figures do not mean the same thing.
 
 The images follow GitHub's theme: dark or light, as the app draws them.
 
-> **Every number in those images is invented.** `tools\Capture-Readme.ps1`
+> **Every number in those images is invented.** `scripts\Capture-Readme.ps1`
 > writes synthetic transcripts and captures each page from them, in both
 > themes (see [Development](#development)). A real screenshot of this app would
 > be a screenshot of somebody's projects, paths and spending.
@@ -146,7 +146,7 @@ get the source. In PowerShell:
 ```powershell
 git clone https://github.com/naimulnashid/ai-usage-native.git
 cd ai-usage-native
-powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 ```
 
 Without Git, use **Code → Download ZIP** on the repository page instead, unzip
@@ -178,14 +178,14 @@ Claude Code. Switch agents from the sidebar.
 ### Uninstall
 
 Use **Uninstall** on its entry in **Settings → Apps → Installed apps**, however
-it was installed (a source install can also run `tools\Install.ps1
+it was installed (a source install can also run `scripts\Install.ps1
 -Uninstall`). It closes the app and removes it, its Start menu entry and its
 start-at-login entry. Your settings, archive and logos are kept, in the data
 folder: `%LOCALAPPDATA%\AI Usage Native`, or the folder `AIUSAGE_DATA_DIR`
 names if you have set it.
 
 To remove them too, delete that folder, or from a source checkout run
-`tools\Install.ps1 -Uninstall -RemoveData`, which deletes only the files the
+`scripts\Install.ps1 -Uninstall -RemoveData`, which deletes only the files the
 app wrote there (those listed under [Configuration](#configuration), plus
 project logos), and a folder only once that leaves it empty, so other files
 in a folder you chose with `AIUSAGE_DATA_DIR` are left alone, even inside its
@@ -243,7 +243,7 @@ Antigravity reads no such variable, so the app has its own:
   keeps the app there; right-click the icon to exit. The window is a separate
   process that ends when it closes, so opening it again reads the transcripts
   afresh before the numbers appear.
-- **Refresh when transcripts change** is on by default: while an agent is
+- **Refresh when new data lands** is on by default: while an agent is
   writing, its numbers update at most once a minute.
 - **Start at login** is in Settings and in the tray menu. It starts straight to
   the tray.
@@ -412,13 +412,13 @@ data folder runs beside the one in your tray.
 
 | Script | Does |
 |---|---|
-| `tools\Install.ps1` | Builds a Release copy and installs it for this user (see [above](#build-and-install-from-source)) |
-| `tools\Package-Release.ps1` | Builds the release's setup.exe and zip into `artifacts\`. Needs [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install --id JRSoftware.InnoSetup -e --scope user` |
-| `tools\Capture-Views.ps1` | Screenshots any page, at any scroll offset or top to bottom, on the demo data |
-| `tools\Capture-Readme.ps1` | Regenerates the screenshots above, in both themes |
+| `scripts\Install.ps1` | Builds a Release copy and installs it for this user (see [above](#build-and-install-from-source)) |
+| `scripts\Package-Release.ps1` | Builds the release's setup.exe and zip into `artifacts\`. Needs [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install --id JRSoftware.InnoSetup -e --scope user` |
+| `scripts\Capture-Views.ps1` | Screenshots any page, at any scroll offset or top to bottom, on the demo data |
+| `scripts\Capture-Readme.ps1` | Regenerates the screenshots above, in both themes |
 | `npm ci` then `npm run build`, in `site\` | Builds the project site into `site\dist\` (Node.js 22.12+; see [site/README.md](site/README.md)) |
-| `dotnet run tools/make-social-preview.cs` | Redraws `.github/social-preview.png` |
-| `dotnet run tools/make-icon.cs` | Rebuilds `app.ico` from `app-icon.svg` |
+| `dotnet run scripts/make-social-preview.cs` | Redraws `.github/social-preview.png` |
+| `dotnet run scripts/make-icon.cs` | Rebuilds `app.ico` from `app-icon.svg` |
 
 ## Contributing, license and support
 

@@ -22,9 +22,9 @@
   given, which deletes only what the app wrote there.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1 -Uninstall
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -Uninstall
 #>
 param(
   [switch]$Uninstall,

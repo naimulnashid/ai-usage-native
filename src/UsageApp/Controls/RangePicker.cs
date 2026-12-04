@@ -23,28 +23,28 @@ public static class RangePicker
         options ??= ModelRanges;
         var box = new ComboBox
         {
-            FontFamily = Fonts.Sans,
-            FontSize = 14,
-            FontWeight = Fonts.Weight(550),
-            Foreground = Palette.TextMutedBrush,
-            Background = Palette.SurfaceBrush,
-            BorderBrush = Palette.BorderBrightBrush,
+            FontFamily = OnyxFonts.Sans,
+            FontSize = OnyxText.Size(TextStyle.Small),
+            FontWeight = OnyxFonts.Weight(550),
+            Foreground = OnyxTheme.TextDimBrush,
+            Background = OnyxTheme.SurfaceBrush,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(Ui.RadiusSmall),
             Padding = new Thickness(12, 5, 8, 5),
             MinHeight = 0,
             MinWidth = 0,
         };
-        box.Resources["ComboBoxBackgroundPointerOver"] = Palette.SurfaceBrush;
-        box.Resources["ComboBoxBorderBrushPointerOver"] = Palette.Accent;
-        box.Resources["ComboBoxForegroundPointerOver"] = Palette.TextBrush;
-        box.Resources["ComboBoxBackgroundPressed"] = Palette.SurfaceBrush;
-        box.Resources["ComboBoxBorderBrushPressed"] = Palette.Accent;
-        box.Resources["ComboBoxDropDownBackground"] = Palette.TooltipBgBrush;
-        box.Resources["ComboBoxDropDownBorderBrush"] = Palette.BorderBrightBrush;
+        box.Resources["ComboBoxBackgroundPointerOver"] = OnyxTheme.SurfaceBrush;
+        box.Resources["ComboBoxBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
+        box.Resources["ComboBoxForegroundPointerOver"] = OnyxTheme.TextBrush;
+        box.Resources["ComboBoxBackgroundPressed"] = OnyxTheme.SurfaceBrush;
+        box.Resources["ComboBoxBorderBrushPressed"] = OnyxTheme.AccentBrush;
+        box.Resources["ComboBoxDropDownBackground"] = OnyxTheme.PopoverBrush;
+        box.Resources["ComboBoxDropDownBorderBrush"] = OnyxTheme.BorderStrongBrush;
         foreach (var range in options)
         {
-            box.Items.Add(new ComboBoxItem { Content = DayRanges.Label(range), Tag = range, FontFamily = Fonts.Sans, FontSize = 14 });
+            box.Items.Add(new ComboBoxItem { Content = DayRanges.Label(range), Tag = range, FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small) });
         }
         box.SelectedIndex = Math.Max(0, Array.IndexOf(options, initial));
         box.SelectionChanged += (_, _) =>

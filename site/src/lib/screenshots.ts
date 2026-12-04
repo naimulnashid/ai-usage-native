@@ -2,7 +2,7 @@ import type { ImageMetadata } from 'astro';
 
 /**
  * The README's screenshots, imported from docs/screenshots so the site and the
- * README always show the same images. tools\Capture-Readme.ps1 regenerates them
+ * README always show the same images. scripts\Capture-Readme.ps1 regenerates them
  * from invented demo data, each page dark and `-light` from one run.
  */
 const files = import.meta.glob<ImageMetadata>('../../../docs/screenshots/*.webp', {

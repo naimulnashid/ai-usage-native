@@ -2,7 +2,7 @@
 #:property PublishAot=false
 // Regenerates src/UsageApp/Assets/app.ico from src/UsageApp/Assets/app-icon.svg.
 //
-//   dotnet run tools/make-icon.cs
+//   dotnet run scripts/make-icon.cs
 //
 // The .ico is committed because the build embeds it in the exe, but it is a
 // derived file: change the SVG, then run this. Nothing checks that the two

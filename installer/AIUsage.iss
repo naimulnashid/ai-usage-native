@@ -1,10 +1,10 @@
 ; The release's setup.exe: a per-user install of the published app, with no
-; admin rights. Built by tools\Package-Release.ps1, which passes the version
+; admin rights. Built by scripts\Package-Release.ps1, which passes the version
 ; and the publish folder:
 ;
 ;   ISCC.exe /DAppVersion=0.6.1 /DSourceDir=<publish folder> /O<out dir> installer\AIUsage.iss
 ;
-; It installs where tools\Install.ps1 does (%LOCALAPPDATA%\Programs\AI Usage),
+; It installs where scripts\Install.ps1 does (%LOCALAPPDATA%\Programs\AI Usage),
 ; so either can replace the other: each removes the other's Installed apps
 ; entry. Like the script, it never touches the data folder
 ; (%LOCALAPPDATA%\AI Usage Native), and closes a running copy by the path it
@@ -34,7 +34,7 @@ VersionInfoVersion={#AppVersion}
 VersionInfoDescription=AI Usage setup
 PrivilegesRequired=lowest
 ; {autopf} is %LOCALAPPDATA%\Programs for a per-user install. Fixed, because
-; start at login and tools\Install.ps1 both expect the app there.
+; start at login and scripts\Install.ps1 both expect the app there.
 DefaultDirName={autopf}\AI Usage
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -58,12 +58,12 @@ OutputBaseFilename=AIUsage-{#AppVersion}-win-x64-setup
 Name: desktopicon; Description: "Create a &desktop shortcut"; Flags: unchecked
 
 [InstallDelete]
-; An upgrade starts from an empty folder, as tools\Install.ps1 does, so no
+; An upgrade starts from an empty folder, as scripts\Install.ps1 does, so no
 ; file of an older version is left behind.
 Type: filesandordirs; Name: "{app}\*"
 
 [UninstallDelete]
-; Inno removes only folders it created; after an upgrade from tools\Install.ps1
+; Inno removes only folders it created; after an upgrade from scripts\Install.ps1
 ; the folder predates it and would be left behind, empty.
 Type: dirifempty; Name: "{app}"
 
@@ -106,7 +106,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  { A copy installed by tools\Install.ps1 had an entry of its own; this
+  { A copy installed by scripts\Install.ps1 had an entry of its own; this
     install has replaced its files, so the entry would only uninstall ours. }
   if (CurStep = ssPostInstall) and RegKeyExists(HKCU, ScriptUninstallKey) then
     RegDeleteKeyIncludingSubkeys(HKCU, ScriptUninstallKey);

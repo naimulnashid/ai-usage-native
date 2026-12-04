@@ -1,0 +1,36 @@
+# Changelog
+
+What changed in each release that you can see or use. Earlier releases are
+described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
+
+## 0.15.0 - 2026-12-05
+
+The app now follows the Onyx design system, which the author's other apps
+share.
+
+- **One type scale.** Every piece of text is set in one of Onyx's sizes, so
+  card figures are larger and small print is no smaller than 13px. The
+  headline figure shrinks to fit its column on a narrow window instead of
+  being cut, and has lost its glow.
+- **Charts are Onyx's.** Daily combined spend, Cost by model, Daily spend by
+  project and by agent, Share of spend and the heat map are drawn by Onyx's
+  shared chart code: the same tooltip, axes and hover everywhere.
+- **Above trend is rarer and never red.** A day is marked when its spend is
+  over 3.5 times the average of the days shown, with a dot in the line's own
+  colour; the panel says how many days that is. Claude Code's dots were red.
+- **The expanded heat map starts on your first day with usage**, not on the
+  first of that month, and each six-month block shows its dates and total.
+- **Dates and times.** Chart axes read "19 Aug", tooltips "Wednesday, 19
+  August 2026", the day column of a project's daily table `2026-08-19`, and
+  times are 24-hour (Peak hour "15:00", "Last refreshed 21:45").
+- **Loading shows the page itself** in grey shapes while the transcripts are
+  read, so nothing jumps when the numbers land.
+- **Wider pages.** The content is up to 1,480px wide, Onyx's width.
+- **The tray menu** follows Onyx's standard order, "Start at login" before
+  the refresh toggle, and the toggle reads "Refresh when new data lands", as
+  in the author's other tray apps.
+- **Less text.** Subtitles that repeated what a chart shows are gone; the
+  footer reads "Local only · no telemetry, no outbound requests" and the
+  copyright.
+- **Light theme.** The title bar and top bar take Onyx's near-white bar over
+  the grey page.

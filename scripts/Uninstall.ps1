@@ -23,9 +23,9 @@
   is about to delete the folder it lives in.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Uninstall.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\Uninstall.ps1
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Uninstall.ps1 -RemoveData
+  powershell -ExecutionPolicy Bypass -File scripts\Uninstall.ps1 -RemoveData
 #>
 param(
   [switch]$RemoveData,

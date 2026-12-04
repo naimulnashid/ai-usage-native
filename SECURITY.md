@@ -24,7 +24,7 @@ interesting boundaries are local ones:
   Anything that lets another local account read them, or that makes the app
   store transcript CONTENT (prompts, code, file text) rather than the counts
   it derives, is in scope.
-- **The installer and uninstaller** (`tools\Install.ps1`, `Uninstall.ps1`).
+- **The installer and uninstaller** (`scripts\Install.ps1`, `Uninstall.ps1`).
   Neither asks for, or should ever need, administrator rights.
 
 Out of scope: anything requiring an already-elevated attacker, physical

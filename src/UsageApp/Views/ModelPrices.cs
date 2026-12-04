@@ -24,8 +24,7 @@ namespace UsageApp.Views;
 /// </remarks>
 public static class ModelPrices
 {
-    public const string Subtitle =
-        "USD per million tokens. Set a price for a model the rate card does not know yet — it is saved on this computer and wins over the card — or pick the name and colour a model is shown with. Drag a row by its handle to reorder the table.";
+    public const string Subtitle = "USD per million tokens.";
 
     public static UIElement Table(PageContext ctx, IReadOnlyDictionary<string, UsageCell> perModel, IReadOnlyDictionary<string, ModelRateInfo>? rates)
     {
@@ -41,7 +40,7 @@ public static class ModelPrices
         var rows = ModelSettings.Arrange(byDefault.Select(r => r.Model), settings.Order)
             .Select(model => (Model: model, Info: infoOf[model]))
             .ToList();
-        if (rows.Count == 0) return Ui.Text("No models found.", 15, 400, Palette.TextFaintBrush);
+        if (rows.Count == 0) return Ui.Text("No models found.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
 
         var columns = new List<Column> { new("Model"), new("Input") };
         if (meta.HasCacheWrites)
@@ -80,7 +79,7 @@ public static class ModelPrices
             cells.Add(DataTable.Cell(Price(rate?.CacheRead)));
             cells.Add(DataTable.Cell(Price(rate?.Output)));
 
-            var edit = Ui.Button(info.Source == RateSource.None ? "Set price" : "Edit", fontSize: 14, padding: new Thickness(13, 5, 13, 5));
+            var edit = Ui.Button(info.Source == RateSource.None ? "Set price" : "Edit", padding: new Thickness(13, 5, 13, 5));
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, $"{(info.Source == RateSource.None ? "Set price" : "Edit")} {Format.Model(model)}");
             edit.Flyout = Editor(ctx, model, info);
             cells.Add(edit);
@@ -98,11 +97,11 @@ public static class ModelPrices
         stack.Children.Add(table.Build());
         foreach (var tier in tiers)
         {
-            stack.Children.Add(Ui.Text(LongContextSentence(tier.Key, tier.Select(r => Format.Model(r.Model)).ToList()), 13, 400, Palette.TextFaintBrush, wrap: true));
+            stack.Children.Add(Ui.Text(LongContextSentence(tier.Key, tier.Select(r => Format.Model(r.Model)).ToList()), TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
         }
         if (settings.Order.Count > 0)
         {
-            var reset = Ui.Button("Default order", fontSize: 14, padding: new Thickness(13, 6, 13, 6));
+            var reset = Ui.Button("Default order", padding: new Thickness(13, 6, 13, 6));
             reset.HorizontalAlignment = HorizontalAlignment.Left;
             reset.Click += (_, _) => SaveOrder(ctx, []);
             stack.Children.Add(reset);
@@ -147,8 +146,8 @@ public static class ModelPrices
     {
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         var style = new Style(typeof(FlyoutPresenter));
-        style.Setters.Add(new Setter(Control.BackgroundProperty, Palette.TooltipBgBrush));
-        style.Setters.Add(new Setter(Control.BorderBrushProperty, Palette.BorderBrightBrush));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, OnyxTheme.PopoverBrush));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, OnyxTheme.BorderStrongBrush));
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(22, 20, 22, 20)));
         style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(Ui.RadiusSmall)));
         style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 720d));
@@ -179,7 +178,7 @@ public static class ModelPrices
         var meta = ctx.State.Meta;
         var provider = meta.Id;
         var root = new StackPanel { Spacing = 14 };
-        var error = Ui.Text("", 14, 400, Palette.WarnBrush, wrap: true);
+        var error = Ui.Text("", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);
         error.Visibility = Visibility.Collapsed;
         void Fail(Exception ex)
         {
@@ -193,7 +192,7 @@ public static class ModelPrices
         // ---- Name ------------------------------------------------------------
         // A label only: the rate card, the archive and every setting stay keyed
         // by the model string, which the price heading below still shows.
-        root.Children.Add(Ui.Text("Name", 13.5, 600, Palette.TextMutedBrush));
+        root.Children.Add(Ui.Text("Name", TextStyle.Small, 600, OnyxTheme.TextDimBrush));
         var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         var initialName = Format.Model(model);
         var nameBox = new TextBox
@@ -202,22 +201,22 @@ public static class ModelPrices
             Text = initialName,
             PlaceholderText = Format.DefaultModel(model),
             MaxLength = ModelSettings.MaxNameLength,
-            FontFamily = Fonts.Sans,
-            FontSize = 15,
+            FontFamily = OnyxFonts.Sans,
+            FontSize = OnyxText.Size(TextStyle.Small),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(nameBox, "Display name");
         nameRow.Children.Add(nameBox);
         if (settings.Names.ContainsKey(model))
         {
             // Puts the built-in name back in the field; Save makes it stick.
-            var defaultName = Ui.Button("Default name", fontSize: 14, padding: small);
+            var defaultName = Ui.Button("Default name", padding: small);
             defaultName.Click += (_, _) => nameBox.Text = Format.DefaultModel(model);
             nameRow.Children.Add(defaultName);
         }
         root.Children.Add(nameRow);
 
         // ---- Price -----------------------------------------------------------
-        var priceHead = Ui.Text($"Price for {model}, USD per million tokens", 13.5, 600, Palette.TextMutedBrush);
+        var priceHead = Ui.Text($"Price for {model}, USD per million tokens", TextStyle.Small, 600, OnyxTheme.TextDimBrush);
         priceHead.Margin = new Thickness(0, 8, 0, 0);
         root.Children.Add(priceHead);
         var fields = new List<(string Key, NumberBox Box, double Initial)>();
@@ -242,8 +241,8 @@ public static class ModelPrices
                 Maximum = ModelSettings.MaxRate,
                 Value = value ?? double.NaN,
                 SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden,
-                FontFamily = Fonts.Sans,
-                FontSize = 15,
+                FontFamily = OnyxFonts.Sans,
+                FontSize = OnyxText.Size(TextStyle.Small),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, $"{label} rate");
             box.Loaded += (_, _) =>
@@ -256,7 +255,7 @@ public static class ModelPrices
                 };
             };
             var column = new StackPanel { Spacing = 5 };
-            column.Children.Add(Ui.Caps(label, 12, 0.06));
+            column.Children.Add(Ui.Caps(label));
             column.Children.Add(box);
             fieldRow.Children.Add(column);
             fields.Add((key, box, value ?? double.NaN));
@@ -278,7 +277,7 @@ public static class ModelPrices
         var priceActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         if (meta.HasCacheWrites)
         {
-            var fill = Ui.Button("Cache rates from input", fontSize: 14, padding: small);
+            var fill = Ui.Button("Cache rates from input", padding: small);
             fill.Click += (_, _) =>
             {
                 var input = Field("input");
@@ -300,7 +299,7 @@ public static class ModelPrices
         if (info.Source == RateSource.Custom)
         {
             // Acts at once, like a delete: it saves nothing else from the editor.
-            var reset = Ui.Button(info.OnCard ? "Reset to rate card" : "Remove price", fontSize: 14, padding: small);
+            var reset = Ui.Button(info.OnCard ? "Reset to rate card" : "Remove price", padding: small);
             reset.Click += (_, _) =>
             {
                 try
@@ -319,7 +318,7 @@ public static class ModelPrices
         if (priceActions.Children.Count > 0) root.Children.Add(priceActions);
 
         // ---- Colour ----------------------------------------------------------
-        var colourHead = Ui.Text("Colour", 13.5, 600, Palette.TextMutedBrush);
+        var colourHead = Ui.Text("Colour", TextStyle.Small, 600, OnyxTheme.TextDimBrush);
         colourHead.Margin = new Thickness(0, 8, 0, 0);
         root.Children.Add(colourHead);
         var chosen = settings.Colors.GetValueOrDefault(model);
@@ -340,12 +339,12 @@ public static class ModelPrices
                 Padding = new Thickness(0),
                 CornerRadius = new CornerRadius(7),
                 // Stored as the dark shade; drawn as the theme's twin of it.
-                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Palette.PaletteShade(shade)),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(AgentTheme.PaletteShade(shade)),
                 BorderThickness = new Thickness(2),
             };
             swatch.Resources["ButtonBackgroundPointerOver"] = swatch.Background;
             swatch.Resources["ButtonBackgroundPressed"] = swatch.Background;
-            swatch.Resources["ButtonBorderBrushPointerOver"] = Palette.TextMutedBrush;
+            swatch.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextDimBrush;
             var position = i == 0 ? ", deepest" : i == palette.Count - 1 ? ", lightest" : "";
             swatch.Click += (_, _) => Pick(shade);
             swatches.Children.Add(swatch);
@@ -359,7 +358,7 @@ public static class ModelPrices
             foreach (var (button, shadeOf, name) in swatchButtons)
             {
                 var selected = string.Equals(shadeOf, current, StringComparison.OrdinalIgnoreCase);
-                button.BorderBrush = selected ? Palette.TextBrush : Palette.TransparentBrush;
+                button.BorderBrush = selected ? OnyxTheme.TextBrush : OnyxTheme.TransparentBrush;
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name + (selected ? ", selected" : ""));
             }
         }
@@ -367,12 +366,12 @@ public static class ModelPrices
 
         if (chosen is not null)
         {
-            var reset = Ui.Button("Default colour", fontSize: 14, padding: small);
+            var reset = Ui.Button("Default colour", padding: small);
             reset.HorizontalAlignment = HorizontalAlignment.Left;
             reset.Click += (_, _) => Pick(null);
             root.Children.Add(reset);
         }
-        var note = Ui.Text("Deeper shades usually mean dearer models — the charts stack the dearest at the bottom.", 13, 400, Palette.TextFaintBrush, wrap: true);
+        var note = Ui.Text("Deeper shades usually mean dearer models — the charts stack the dearest at the bottom.", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true);
         root.Children.Add(note);
         root.Children.Add(error);
 
@@ -382,7 +381,7 @@ public static class ModelPrices
         isDirty = () => NameChanged() || PriceChanged() || typedIn.Count > 0 || ColourChanged();
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 6, 0, 0) };
-        var save = Ui.Button("Save", primary: true, fontSize: 14, padding: small);
+        var save = Ui.Button("Save", primary: true, padding: small);
         save.Click += (_, _) => Save();
         nameBox.KeyDown += (_, e) =>
         {
@@ -391,7 +390,7 @@ public static class ModelPrices
             Save();
         };
         actions.Children.Add(save);
-        var cancel = Ui.Button("Cancel", fontSize: 14, padding: small);
+        var cancel = Ui.Button("Cancel", padding: small);
         cancel.Click += (_, _) => close();
         actions.Children.Add(cancel);
         root.Children.Add(actions);
@@ -419,7 +418,7 @@ public static class ModelPrices
                     clearColor: colourChanged && picked is null,
                     name: nameChanged ? name : null,
                     clearName: nameChanged && name is null);
-                Palette.SetModelSettings(saved);
+                AgentTheme.SetModelSettings(saved);
                 close();
                 // A price changes the figures, so it needs a parse; a name or a
                 // colour only the view.

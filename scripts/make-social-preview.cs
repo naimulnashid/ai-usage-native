@@ -2,7 +2,7 @@
 #:property PublishAot=false
 // Draws the repository's GitHub social preview.
 //
-//   dotnet run tools/make-social-preview.cs      ->  .github/social-preview.png
+//   dotnet run scripts/make-social-preview.cs      ->  .github/social-preview.png
 //
 // GitHub wants 1280x640 (2:1) and under 1 MB, and shows it small in a
 // timeline, so this is a headline and a few words rather than a screenshot. It

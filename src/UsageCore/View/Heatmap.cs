@@ -1,133 +1,139 @@
-using UsageCore.Model;
-using UsageCore.Parsing;
-
 namespace UsageCore.View;
 
-public sealed record HeatmapCell(string Date, DailyEntry? Entry, bool Outside, int Column, int Row);
+public sealed record HeatmapCell(string Date, long Total, bool Known, bool Hidden, int Column, int Row);
 
-public sealed record HeatmapStrip(
+public sealed record HeatmapBlock(
     IReadOnlyList<HeatmapCell> Cells,
     IReadOnlyList<(string Label, int Column)> Months,
-    string FirstDate,
-    string LastDate);
-
-public sealed record HeatmapLayout(IReadOnlyList<HeatmapStrip> Strips, double Max, double Total, int ActiveDays);
+    string First,
+    string Last,
+    long Peak,
+    long Total,
+    int ActiveDays);
 
 /// <summary>
-/// Where every day of the activity heat map goes, for both layouts: the
-/// overview's single strip of the last 26 weeks, and the full-history page's
-/// strips repeated downwards, oldest first, so more history makes the page
-/// taller rather than the cells smaller.
+/// Calendar arithmetic for the activity heat map (rulebook: components,
+/// "Heat map"). The same rules as reference/web/heatmapRules.ts, one for one, so a
+/// day lands in the same cell on every platform.
 /// </summary>
+/// <remarks>
+/// The card is one block of <see cref="Weeks"/> week columns ending this week.
+/// The expanded page is more blocks of the same width stacked oldest first, so
+/// the newest is at the bottom and cells never shrink as history grows.
+/// </remarks>
 public static class Heatmap
 {
-    /// <summary>Weeks in one strip: six months.</summary>
+    /// <summary>Six months per block.</summary>
     public const int Weeks = 26;
 
+    /// <summary>The house default: weeks start on Saturday.</summary>
+    public const DayOfWeek DefaultWeekStart = DayOfWeek.Saturday;
+
+    private static readonly string[] DayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     private static readonly string[] MonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-    public static DayOfWeek FirstDay(WeekStart start) => start switch
+    public static DateOnly LocalToday() => DateOnly.FromDateTime(DateTime.Now);
+
+    public static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static DateOnly Parse(string iso) => DateOnly.ParseExact(iso, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>All seven labels, first day of the week first. Show every one.</summary>
+    public static string[] DayLabels(DayOfWeek weekStart = DefaultWeekStart) =>
+        [.. Enumerable.Range(0, 7).Select(i => DayNames[((int)weekStart + i) % 7])];
+
+    private static int RowOf(DateOnly d, DayOfWeek weekStart) => ((int)d.DayOfWeek - (int)weekStart + 7) % 7;
+
+    private static DateOnly WeekStartOf(DateOnly d, DayOfWeek weekStart) => d.AddDays(-RowOf(d, weekStart));
+
+    private static HeatmapBlock Build(IReadOnlyDictionary<string, long> byDate, DateOnly firstWeek, DateOnly today, DateOnly? from)
     {
-        WeekStart.Sunday => DayOfWeek.Sunday,
-        WeekStart.Saturday => DayOfWeek.Saturday,
-        _ => DayOfWeek.Monday,
-    };
+        var cells = new List<HeatmapCell>(Weeks * 7);
+        var months = new List<(string, int)>();
+        long peak = 0, total = 0;
+        int active = 0, lastMonth = -1;
 
-    /// <summary>Weekday labels in row order.</summary>
-    public static string[] RowLabels(WeekStart start)
-    {
-        string[] names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-        var first = (int)FirstDay(start);
-        return Enumerable.Range(0, 7).Select(i => names[(first + i) % 7]).ToArray();
-    }
-
-    private static DateOnly WeekOf(DateOnly date, DayOfWeek first) =>
-        date.AddDays(-(((int)date.DayOfWeek - (int)first + 7) % 7));
-
-    public static DateOnly Today(UsageReport report) => Dates.ToDate(DayRanges.Today(report));
-
-    public static DateOnly WindowStart(DateOnly today, DayOfWeek first) => WeekOf(today, first).AddDays(-(Weeks - 1) * 7);
-
-    public static string? EarliestActiveDate(IEnumerable<DailyEntry> daily) =>
-        daily.Where(d => Dates.IsDayKey(d.Date) && DayRanges.IsActive(d)).Select(d => d.Date).Order(StringComparer.Ordinal).FirstOrDefault();
-
-    /// <summary>The first of the month holding the earliest recorded day.</summary>
-    public static string? FullHistoryStart(IEnumerable<DailyEntry> daily) =>
-        EarliestActiveDate(daily) is { } earliest ? earliest[..7] + "-01" : null;
-
-    public static HeatmapLayout Recent(IReadOnlyList<DailyEntry> daily, DateOnly today, DayOfWeek first) =>
-        Layout(daily, WindowStart(today, first), 1, null, today);
-
-    public static HeatmapLayout Full(IReadOnlyList<DailyEntry> daily, string from, DateOnly today, DayOfWeek first)
-    {
-        var start = Dates.ToDate(from);
-        var firstWeek = WeekOf(start, first);
-        var weeks = (WeekOf(today, first).DayNumber - firstWeek.DayNumber) / 7 + 1;
-        var strips = Math.Max(1, (int)Math.Ceiling(weeks / (double)Weeks));
-        return Layout(daily, firstWeek, strips, start, today);
-    }
-
-    /// <summary>"Jul 2026 – Dec 2026", or one month alone.</summary>
-    public static string StripLabel(HeatmapStrip strip)
-    {
-        static string Month(string key) => $"{MonthNames[int.Parse(key[5..7]) - 1]} {key[..4]}";
-        var first = Month(strip.FirstDate);
-        var last = Month(strip.LastDate);
-        return first == last ? first : $"{first} – {last}";
-    }
-
-    private static HeatmapLayout Layout(IReadOnlyList<DailyEntry> daily, DateOnly firstWeek, int stripCount, DateOnly? from, DateOnly today)
-    {
-        var byDate = new Dictionary<string, DailyEntry>(StringComparer.Ordinal);
-        foreach (var d in daily) byDate[d.Date] = d;
-        var strips = new List<HeatmapStrip>();
-        double max = 0, total = 0;
-        var activeDays = 0;
-
-        for (var s = 0; s < stripCount; s++)
+        for (var column = 0; column < Weeks; column++)
         {
-            var cells = new List<HeatmapCell>(Weeks * 7);
-            var months = new List<(string, int)>();
-            var lastMonth = -1;
-            string firstDate = "", lastDate = "";
+            var weekStart = firstWeek.AddDays(column * 7);
+            if (weekStart > today) break;
 
-            for (var column = 0; column < Weeks; column++)
+            // Label a column by the first day it draws, so a clipped block
+            // opens on that month rather than on the days it hides.
+            var labelDay = from is { } f && weekStart < f ? f : weekStart;
+            if (labelDay.Month != lastMonth)
             {
-                var weekStart = firstWeek.AddDays((s * Weeks + column) * 7);
-                var labelled = false;
-                for (var row = 0; row < 7; row++)
-                {
-                    var day = weekStart.AddDays(row);
-                    var key = Dates.ToKey(day);
-                    var outside = day > today || (from is { } f && day < f);
-                    byDate.TryGetValue(key, out var entry);
-
-                    if (!outside)
-                    {
-                        // A column is named after the month of its first SHOWN day.
-                        if (!labelled)
-                        {
-                            labelled = true;
-                            if (day.Month - 1 != lastMonth)
-                            {
-                                months.Add((MonthNames[day.Month - 1], column));
-                                lastMonth = day.Month - 1;
-                            }
-                        }
-                        if (firstDate.Length == 0) firstDate = key;
-                        lastDate = key;
-                        if (entry is not null)
-                        {
-                            max = Math.Max(max, entry.Combined.CostUsd);
-                            total += entry.Combined.CostUsd;
-                            if (entry.Combined.CostUsd > 0) activeDays++;
-                        }
-                    }
-                    cells.Add(new HeatmapCell(key, entry, outside, column, row));
-                }
+                months.Add((MonthNames[labelDay.Month - 1], column));
+                lastMonth = labelDay.Month;
             }
-            strips.Add(new HeatmapStrip(cells, months, firstDate, lastDate));
+
+            for (var row = 0; row < 7; row++)
+            {
+                var day = weekStart.AddDays(row);
+                var date = Iso(day);
+                // Before the page's first day is HIDDEN, not "no data": it is
+                // outside the page, not a gap in collection.
+                var hidden = day > today || (from is { } f2 && day < f2);
+                var known = !hidden && byDate.ContainsKey(date);
+                var value = byDate.GetValueOrDefault(date);
+                if (known)
+                {
+                    peak = Math.Max(peak, value);
+                    total += value;
+                    if (value > 0) active++;
+                }
+                cells.Add(new HeatmapCell(date, value, known, hidden, column, row));
+            }
         }
-        return new HeatmapLayout(strips, max, total, activeDays);
+
+        // A block opening on a month's last week labels that month and the
+        // next side by side, and the two overlap. Drop the stub.
+        if (months.Count > 1 && months[1].Item2 - months[0].Item2 < 3) months.RemoveAt(0);
+
+        var start = from is { } f3 && firstWeek < f3 ? f3 : firstWeek;
+        var end = firstWeek.AddDays(Weeks * 7 - 1);
+        return new HeatmapBlock(cells, months, Iso(start), Iso(end > today ? today : end), peak, total, active);
     }
+
+    private static Dictionary<string, long> ToMap(IEnumerable<(string Date, long Total)> daily) =>
+        daily.ToDictionary(d => d.Date, d => d.Total);
+
+    /// <summary>The card: the weeks ending with the current one.</summary>
+    public static HeatmapBlock Recent(IEnumerable<(string Date, long Total)> daily, DateOnly? today = null, DayOfWeek weekStart = DefaultWeekStart)
+    {
+        var t = today ?? LocalToday();
+        return Build(ToMap(daily), WeekStartOf(t, weekStart).AddDays(-(Weeks - 1) * 7), t, null);
+    }
+
+    /// <summary>
+    /// The expanded page: every block from the earliest day with data to
+    /// today, oldest first. Never a date fixed in code. No data starts today.
+    /// </summary>
+    public static List<HeatmapBlock> Expanded(IEnumerable<(string Date, long Total)> daily, DateOnly? today = null, DayOfWeek weekStart = DefaultWeekStart)
+    {
+        var t = today ?? LocalToday();
+        var byDate = ToMap(daily);
+        var from = byDate.Count == 0 ? t : Parse(byDate.Keys.Min(StringComparer.Ordinal)!);
+        var blocks = new List<HeatmapBlock>();
+        for (var week = WeekStartOf(from, weekStart); week <= t; week = week.AddDays(Weeks * 7))
+            blocks.Add(Build(byDate, week, t, from));
+        return blocks;
+    }
+
+    /// <summary>"1 Jan - 26 Jun 2026", or both years across New Year.</summary>
+    public static string BlockLabel(HeatmapBlock block)
+    {
+        static string Short(string iso)
+        {
+            var d = Parse(iso);
+            return $"{d.Day} {MonthNames[d.Month - 1]}";
+        }
+        var y1 = block.First[..4];
+        var y2 = block.Last[..4];
+        return y1 == y2 ? $"{Short(block.First)} - {Short(block.Last)} {y2}" : $"{Short(block.First)} {y1} - {Short(block.Last)} {y2}";
+    }
+
+    /// <summary>Ramp step 0 to 5. 0 is a recorded zero; 1 to 5 split the range in fifths of the peak.</summary>
+    public static int Level(long value, long max) =>
+        value <= 0 || max <= 0 ? 0 : Math.Clamp((int)Math.Ceiling(value / (double)max * 5), 1, 5);
 }
