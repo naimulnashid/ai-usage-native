@@ -3,6 +3,11 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.16.1 - 2026-12-05
+
+- **By day of week reads as columns.** The chart is taller and its bars are
+  narrower, instead of seven wide, squat blocks across the row.
+
 ## 0.16.0 - 2026-12-05
 
 - **By day of week.** A new chart after the heat map, on the overview and on

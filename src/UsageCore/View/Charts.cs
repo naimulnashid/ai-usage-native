@@ -160,6 +160,12 @@ public static class Charts
     /// <summary>How many recorded days each weekday needs before the chart is drawn: with one, a column is just a day.</summary>
     public const int WeekdayMinDays = 2;
 
+    /// <summary>
+    /// The weekday chart's height and widest bar: it takes a full row, and seven
+    /// uncapped bars come out wide and squat (owner, 2026-12-05).
+    /// </summary>
+    public const double WeekdayHeight = 320, WeekdayBarMax = 56;
+
     private static readonly string[] WeekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
     /// <summary>

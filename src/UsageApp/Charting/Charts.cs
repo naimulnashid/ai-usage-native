@@ -196,19 +196,21 @@ public sealed class ColumnChart : ChartSurface
     private readonly IReadOnlyList<Column> _columns;
     private readonly Func<double, string> _format, _formatTick;
     private readonly Func<int, ColumnTip>? _tip;
-    private readonly double _total;
+    private readonly double _total, _barMax;
     private readonly List<(double X, double Width)> _bands = [];
     private Rectangle? _wash;
     private double _plotBottom;
 
     /// <param name="tip">A column's tooltip by index, where the share of the total means nothing (an average). Optional.</param>
+    /// <param name="barMax">The widest a bar may be, centred in its slot; a few columns across a full row stay columns.</param>
     public ColumnChart(
         IReadOnlyList<Column> columns, Func<double, string> format, Func<double, string>? formatTick = null, double height = 260,
-        bool animate = true, Func<int, ColumnTip>? tip = null)
+        bool animate = true, Func<int, ColumnTip>? tip = null, double barMax = double.PositiveInfinity)
         : base(height, animate)
     {
         _columns = columns;
         _tip = tip;
+        _barMax = barMax;
         _format = format;
         _formatTick = formatTick ?? format;
         _total = columns.Sum(c => c.Value);
@@ -240,9 +242,10 @@ public sealed class ColumnChart : ChartSurface
             centres.Add(x + band / 2);
             if (_columns[i].Value <= 0) continue;
             var y = Y(_columns[i].Value);
+            var width = Math.Max(1, Math.Min(band - 2 * gap, _barMax));
             layer.Children.Add(new Path
             {
-                Data = ChartKit.RoundedTop(new Rect(x + gap, y, Math.Max(1, band - 2 * gap), Math.Max(0.5, _plotBottom - y)), 5),
+                Data = ChartKit.RoundedTop(new Rect(x + (band - width) / 2, y, width, Math.Max(0.5, _plotBottom - y)), 5),
                 Fill = OnyxTheme.AccentBrush,
             });
         }
@@ -296,7 +299,7 @@ public static class WeekdayChart
     /// <param name="days">The range the card shows, one point per calendar day: <see cref="Charts.FillDays"/>.</param>
     public static FrameworkElement Create(
         IEnumerable<DayPoint> days, Func<double, string> format, Func<double, string>? formatTick = null,
-        int weekStart = 6, double height = 260, bool animate = true)
+        int weekStart = 6, double height = Charts.WeekdayHeight, bool animate = true)
     {
         var week = Charts.WeekdayAverages(days, weekStart);
         if (!week.Enough)
@@ -316,7 +319,7 @@ public static class WeekdayChart
         {
             var c = week.Columns[i];
             return new ColumnTip(format(c.Average ?? 0), "average", [new TooltipRow("Total", format(c.Total))], $"From {Charts.WeekdayCount(c)}");
-        });
+        }, Charts.WeekdayBarMax);
     }
 
     /// <summary>The card's callout: "Busiest day Monday · 3h 12m". Null when there is nothing to call out.</summary>
