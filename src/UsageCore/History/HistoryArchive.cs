@@ -127,6 +127,19 @@ public static class HistoryArchive
     private static double Num(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : 0;
 
+    /// <summary>24 finite, non-negative numbers, or null: a malformed list is "hours not known", never a wrong split.</summary>
+    private static double[]? Hours(JsonNode? node)
+    {
+        if (node is not JsonArray a || a.Count != 24) return null;
+        var hours = new double[24];
+        for (var h = 0; h < 24; h++)
+        {
+            if (a[h] is not JsonValue v || !v.TryGetValue<double>(out var d) || !double.IsFinite(d) || d < 0) return null;
+            hours[h] = d;
+        }
+        return hours;
+    }
+
     private static UsageCell? NormalizeCell(JsonNode? node)
     {
         if (node is not JsonObject o) return null;
@@ -148,6 +161,7 @@ public static class HistoryArchive
                 : null,
             Messages = (long)Num(o["messages"]),
             RuntimeSeconds = Num(o["runtimeSeconds"]),
+            RuntimeByHour = Hours(o["runtimeByHour"]),
             TotalTokens = (long)Num(o["totalTokens"]),
             CostUsd = Num(o["costUsd"]),
             Unpriced = o["unpriced"] is JsonValue u && u.TryGetValue<bool>(out var b) && b,

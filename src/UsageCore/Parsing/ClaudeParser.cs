@@ -220,7 +220,7 @@ public static partial class ClaudeParser
                         if (gap > 0 && gap <= maxIdleGapSeconds)
                         {
                             sessionRuntime += gap;
-                            acc.AddRuntime(file.ProjectId, Dates.LocalDate(ts, settings.LocalUtcOffsetHours), currentModel, gap);
+                            acc.AddRuntime(file.ProjectId, Dates.LocalDate(ts, settings.LocalUtcOffsetHours), currentModel, gap, Dates.LocalHour(ts, settings.LocalUtcOffsetHours));
                         }
                     }
                     lastKeptMs = ts;

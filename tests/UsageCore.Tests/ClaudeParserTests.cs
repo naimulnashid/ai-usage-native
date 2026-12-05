@@ -1,3 +1,4 @@
+using UsageCore.Model;
 using UsageCore.Parsing;
 using static UsageCore.Tests.Fixtures;
 
@@ -146,6 +147,36 @@ public class ClaudeParserTests
         var session = report.Projects[0].Sessions[0];
         Assert.Equal(40, session.RuntimeSeconds);
         Assert.Equal(7210, session.SpanSeconds);
+
+        // Each gap lands in the local hour it ended in, and the hours add up to the day's runtime.
+        var hours = report.Daily.Single().Combined.RuntimeByHour!;
+        Assert.Equal(40, hours.Sum());
+        var busy = Enumerable.Range(0, 24).Where(h => hours[h] > 0).ToList();
+        Assert.Equal(2, busy.Count);
+        Assert.Equal(2, busy[1] - busy[0]);
+        Assert.Equal([30.0, 10.0], busy.Select(h => hours[h]));
+        Assert.Null(report.Daily.Single().PerModel.Values.Single().RuntimeByHour);
+    }
+
+    [Fact]
+    public void HoursSurviveASumOnlyWhenBothSidesKnowThem()
+    {
+        UsageCell Known(int hour, double seconds) { var c = new UsageCell(); c.AddRuntimeAt(hour, seconds); return c; }
+        var sum = Known(9, 60);
+        sum.AddCell(Known(21, 30));
+        Assert.Equal(90, sum.RuntimeByHour!.Sum());
+        Assert.Equal(30, sum.RuntimeByHour![21]);
+
+        sum.AddCell(new UsageCell()); // no runtime at all: still known
+        Assert.NotNull(sum.RuntimeByHour);
+        sum.AddCell(new UsageCell { RuntimeSeconds = 10 }); // runtime without hours: an old archived day
+        Assert.Null(sum.RuntimeByHour);
+        Assert.False(sum.HoursKnown);
+
+        var copy = Known(3, 5).Clone();
+        copy.AddRuntimeAt(3, 5);
+        Assert.Equal(5, Known(3, 5).RuntimeByHour![3]);
+        Assert.Equal(10, copy.RuntimeByHour![3]);
     }
 
     [Fact]

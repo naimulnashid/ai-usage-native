@@ -121,12 +121,16 @@ internal sealed class Accumulator(bool tracksReasoning)
         foreach (var _ in Buckets(projectId, date)) { }
     }
 
-    public void AddRuntime(string projectId, string date, string model, double seconds)
+    /// <param name="hour">The local hour the gap ended in. The whole gap goes to it: a gap is at most the idle
+    /// cutoff (30 minutes by default), so a gap across an hour boundary moves at most that much, and the day's
+    /// hours still add up to its runtime.</param>
+    public void AddRuntime(string projectId, string date, string model, double seconds, int? hour)
     {
         foreach (var bucket in Buckets(projectId, date))
         {
             bucket.CellFor(model).RuntimeSeconds += seconds;
-            bucket.Combined.RuntimeSeconds += seconds;
+            if (hour is { } h) bucket.Combined.AddRuntimeAt(h, seconds);
+            else bucket.Combined.RuntimeSeconds += seconds;
         }
     }
 

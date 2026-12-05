@@ -3,6 +3,17 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.17.0 - 2026-12-05
+
+- **By time of day.** A new chart beside By day of week shows the average
+  runtime in each four-hour block of the day (00, 04, ... 20), so you can see
+  which hours you work most. The two now sit side by side at half width, on
+  the overview and on each project's page, each with its own range menu.
+- **Runtime is now kept by hour** in the archive, so By time of day covers
+  days whose transcripts are later deleted. Days archived before this
+  version have no hours: By time of day leaves them out rather than counting
+  them as quiet. No total changes.
+
 ## 0.16.1 - 2026-12-05
 
 - **By day of week reads as columns.** The chart is taller and its bars are

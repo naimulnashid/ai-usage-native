@@ -98,7 +98,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         page.Children.Add(ActivityPanel(ctx, report, daily, projectId: null));
 
         var today = DayRanges.Today(report);
-        page.Children.Add(Parts.WeekdayPanel(daily, today, report.Coverage?.EarliestDate, report.Settings.WeekStartsOn, DayRange.Last30));
+        page.Children.Add(Parts.RhythmPanels(daily, today, report.Coverage?.EarliestDate, report.Settings.WeekStartsOn, DayRange.Last30));
         page.Children.Add(ProjectPanel(report, today));
         page.Children.Add(Parts.StackedPanel("Daily tokens by model",
             Parts.StackedNote,

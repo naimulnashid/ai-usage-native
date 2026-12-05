@@ -17,7 +17,7 @@ the machine.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-claude-light.webp">
-  <img src="docs/screenshots/overview-claude.webp" alt="The whole Claude Code overview, top to bottom: total estimated spend, tokens and runtime; daily spend; cost by model; activity cards; the six-month heat map; runtime by day of week; daily spend by project; daily tokens and spend by model; token detail and model prices">
+  <img src="docs/screenshots/overview-claude.webp" alt="The whole Claude Code overview, top to bottom: total estimated spend, tokens and runtime; daily spend; cost by model; activity cards; the six-month heat map; runtime by day of week and by time of day; daily spend by project; daily tokens and spend by model; token detail and model prices">
 </picture>
 
 <details>
@@ -90,7 +90,7 @@ The images follow GitHub's theme: dark or light, as the app draws them.
   files (Claude Code after 30 days by default); the app keeps a daily archive
   of the numbers, so past days do not vanish from the totals.
 - **Charts**: daily spend with unusual days marked, cost by model, a six-month
-  heat map, runtime by day of week, daily spend by project, daily tokens and
+  heat map, runtime by day of week and by time of day, daily spend by project, daily tokens and
   spend stacked by model, and a share-of-spend ring on the Projects page.
 - **Projects**: rename, merge, hide, a logo and a colour for each, and a page
   per project with its own charts and a day-by-model table.
@@ -268,11 +268,13 @@ Antigravity reads no such variable, so the app has its own:
   picker with a hex field), else its logo's dominant colour with the logo's
   background left out, else one from a fixed palette. Click a donut slice or a
   legend row to open that project.
-- **By day of week**, after the heat map on the overview and on each
-  project's page: the average runtime of each day of the week, so you can see
-  which days you work most. Each column averages that weekday's days in the
-  range, quiet days included, and the week starts on `weekStartsOn`. Hover a
-  column for its total and how many days it rests on.
+- **By day of week** and **By time of day**, side by side after the heat map
+  on the overview and on each project's page: the average runtime of each day
+  of the week, and of each four-hour block of the day, so you can see which
+  days and which hours you work most. Each averages the days in the range,
+  quiet days included; the week starts on `weekStartsOn`. Hover a column for
+  its total and how many days it rests on. Days archived before 0.17.0 have no
+  hours, so By time of day leaves them out.
 - **Daily spend by project**, after the heat map on the overview: spend stacked
   by project over the last 30 days, the last 90, or every day on record.
 - **Theme**: **Settings → Theme** picks Dark (the default), Light, or the

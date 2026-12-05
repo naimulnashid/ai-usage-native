@@ -155,7 +155,7 @@ public static class AntigravityParser
                     if (gap > 0 && gap <= maxIdleGapSeconds)
                     {
                         runtime += gap;
-                        acc.AddRuntime(projectId, Dates.LocalDate(tick.TimestampMs, settings.LocalUtcOffsetHours), tick.Model, gap);
+                        acc.AddRuntime(projectId, Dates.LocalDate(tick.TimestampMs, settings.LocalUtcOffsetHours), tick.Model, gap, Dates.LocalHour(tick.TimestampMs, settings.LocalUtcOffsetHours));
                     }
                 }
                 previous = tick.TimestampMs;

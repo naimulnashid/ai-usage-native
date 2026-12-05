@@ -100,12 +100,29 @@ public static class DayRanges
     /// days" runs from the first dated day to today. The undated bucket is not
     /// a day.
     /// </summary>
-    public static List<DayPoint> RuntimeHours(IReadOnlyList<DailyEntry> daily, DayRange range, string today, string? earliest)
+    public static List<DayPoint> RuntimeHours(IReadOnlyList<DailyEntry> daily, DayRange range, string today, string? earliest) =>
+        [.. RuntimeDays(daily, range, today, earliest).Select(d => new DayPoint(d.Date, d.Recorded ? d.Cell?.RuntimeSeconds / 3600 ?? 0 : null))];
+
+    /// <summary>
+    /// The same window, each day's runtime by local hour in hours, for the
+    /// time-of-day chart. A day whose hours are not known (archived before
+    /// they were recorded) is null, like a day before the history: it is left
+    /// out of the average rather than counted as a quiet day.
+    /// </summary>
+    public static List<HourDay> RuntimeHourDays(IReadOnlyList<DailyEntry> daily, DayRange range, string today, string? earliest) =>
+        [.. RuntimeDays(daily, range, today, earliest).Select(d => new HourDay(d.Date,
+            !d.Recorded ? null
+            : d.Cell is null || d.Cell.RuntimeSeconds == 0 ? new double[24]
+            : d.Cell.RuntimeByHour is { } hours ? [.. hours.Select(s => s / 3600)]
+            : null))];
+
+    /// <summary>Every calendar day of a window: recorded or not, and its combined cell when it has one.</summary>
+    private static List<(string Date, bool Recorded, UsageCell? Cell)> RuntimeDays(IReadOnlyList<DailyEntry> daily, DayRange range, string today, string? earliest)
     {
         if (!Dates.IsDayKey(today)) return [];
-        var byDate = new Dictionary<string, double>(StringComparer.Ordinal);
+        var byDate = new Dictionary<string, UsageCell>(StringComparer.Ordinal);
         foreach (var d in daily)
-            if (Dates.IsDayKey(d.Date)) byDate[d.Date] = d.Combined.RuntimeSeconds / 3600;
+            if (Dates.IsDayKey(d.Date)) byDate[d.Date] = d.Combined;
         var end = Dates.ToDate(today);
         DateOnly start;
         if (range == DayRange.All)
@@ -116,11 +133,11 @@ public static class DayRanges
         }
         else start = end.AddDays(-((range switch { DayRange.Last30 => 30, DayRange.Last60 => 60, _ => 90 }) - 1));
         DateOnly? floor = earliest is not null && Dates.IsDayKey(earliest) ? Dates.ToDate(earliest) : null;
-        var days = new List<DayPoint>();
+        var days = new List<(string, bool, UsageCell?)>();
         for (var day = start; day <= end; day = day.AddDays(1))
         {
             var key = Dates.ToKey(day);
-            days.Add(new DayPoint(key, floor is { } f && day < f ? null : byDate.GetValueOrDefault(key)));
+            days.Add((key, floor is not { } f || day >= f, byDate.GetValueOrDefault(key)));
         }
         return days;
     }

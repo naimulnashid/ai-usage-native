@@ -103,6 +103,26 @@ public class HistoryTests
     }
 
     [Fact]
+    public void RuntimeByHourRoundTripsAndAMalformedListIsUnknown()
+    {
+        using var tmp = new TempDir();
+        var file = tmp.Combine("claude-history.json");
+        var warnings = new List<string>();
+        var history = HistoryArchive.Merge(new HistoryFile(), ReportFor(("2026-08-01", 1_000_000)), Now);
+        history.Days["2026-08-01"].Combined.AddRuntimeAt(21, 600);
+        HistoryArchive.Save(history, file, warnings);
+        Assert.Equal(600, HistoryArchive.Load(file, warnings).Days["2026-08-01"].Combined.RuntimeByHour![21]);
+
+        var text = File.ReadAllText(file);
+        var start = text.IndexOf("\"runtimeByHour\"", StringComparison.Ordinal);
+        var end = text.IndexOf(']', start);
+        File.WriteAllText(file, text[..start] + "\"runtimeByHour\": [1, 2]" + text[(end + 1)..]);
+        var loaded = HistoryArchive.Load(file, warnings).Days["2026-08-01"].Combined;
+        Assert.Null(loaded.RuntimeByHour);
+        Assert.False(loaded.HoursKnown);
+    }
+
+    [Fact]
     public void AnUnreadableArchiveIsAnEmptyOnePlusAWarning()
     {
         using var tmp = new TempDir();

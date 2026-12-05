@@ -17,6 +17,15 @@ public sealed record StackDay(string Date, bool Recorded, double Total, IReadOnl
 /// <summary>One weekday's column: <c>Weekday</c> is 0 = Sunday ... 6 = Saturday; <c>Days</c> the recorded days it rests on.</summary>
 public sealed record WeekdayColumn(int Weekday, string Label, string Name, int Days, double Total, double? Average);
 
+/// <summary>One day's value in each of its 24 local hours; <c>Hours</c> is null for a day nothing was recorded.</summary>
+public sealed record HourDay(string Date, IReadOnlyList<double>? Hours);
+
+/// <summary>A block of the day: <c>From</c> is its first hour; <c>Label</c> "08" (its first hour, as the hour chart's axis), <c>Title</c> "08:00 to 12:00".</summary>
+public sealed record TimeBlock(int From, string Label, string Title, double Total, double? Average);
+
+/// <summary>Six blocks of the average recorded day. Draw the chart only when <c>Enough</c>.</summary>
+public sealed record TimeOfDaySummary(IReadOnlyList<TimeBlock> Blocks, int RecordedDays, bool Enough, TimeBlock? Busiest, TimeBlock? Quietest);
+
 /// <summary>Seven columns, the first day of the week first. Draw the chart only when <c>Enough</c>.</summary>
 public sealed record WeekdaySummary(IReadOnlyList<WeekdayColumn> Columns, int RecordedDays, bool Enough, WeekdayColumn? Busiest, WeekdayColumn? Quietest);
 
@@ -203,6 +212,46 @@ public static class Charts
             if (quietest is null || avg < quietest.Average) quietest = c;
         }
         return new WeekdaySummary(columns, recorded, columns.All(c => c.Days >= WeekdayMinDays), busiest, quietest);
+    }
+
+    /// <summary>Hours per block of the time-of-day chart: six blocks, to fit half a row beside the weekday chart.</summary>
+    public const int TimeBlockHours = 4;
+
+    /// <summary>How many recorded days the time-of-day chart needs: with fewer, one odd day decides it.</summary>
+    public const int TimeOfDayMinDays = 7;
+
+    /// <summary>
+    /// The average day split into blocks of <see cref="TimeBlockHours"/>. Every
+    /// block is divided by the RECORDED days (Hours not null), a quiet day
+    /// counting, so the six averages add up to the average day.
+    /// </summary>
+    public static TimeOfDaySummary TimeOfDayAverages(IEnumerable<HourDay> days)
+    {
+        var count = 24 / TimeBlockHours;
+        var totals = new double[count];
+        var recorded = 0;
+        foreach (var d in days)
+        {
+            if (d.Hours is not { } hours) continue;
+            recorded++;
+            for (var h = 0; h < Math.Min(24, hours.Count); h++) totals[h / TimeBlockHours] += hours[h];
+        }
+        static string Hh(int h) => (h % 24).ToString("00", CultureInfo.InvariantCulture);
+        var blocks = Enumerable.Range(0, count).Select(i =>
+        {
+            var from = i * TimeBlockHours;
+            var to = from + TimeBlockHours;
+            return new TimeBlock(from, Hh(from), $"{Hh(from)}:00 to {Hh(to)}:00",
+                totals[i], recorded > 0 ? totals[i] / recorded : null);
+        }).ToList();
+        TimeBlock? busiest = null, quietest = null;
+        foreach (var b in blocks)
+        {
+            if (b.Average is not { } avg) continue;
+            if (avg > 0 && (busiest is null || avg > busiest.Average)) busiest = b;
+            if (quietest is null || avg < quietest.Average) quietest = b;
+        }
+        return new TimeOfDaySummary(blocks, recorded, recorded >= TimeOfDayMinDays, busiest, quietest);
     }
 
     /// <summary>"9 Mondays", "1 Monday": what a column's average rests on.</summary>

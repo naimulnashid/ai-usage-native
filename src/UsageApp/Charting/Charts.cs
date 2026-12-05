@@ -22,6 +22,7 @@ namespace UsageApp.Charting;
  *   RankChart     a ranking of named things: horizontal bars, largest first
  *   StackedChart  a daily value split by named thing: one band each
  *   WeekdayChart  the average day for each day of the week: seven columns
+ *   TimeOfDayChart the average day in six four-hour blocks, beside WeekdayChart
  *   DonutChart    shares of a whole, with the total in the centre
  *
  * Each takes values and the product's own formatters. Put one in a card whose
@@ -292,7 +293,8 @@ public sealed class ColumnChart : ChartSurface
 /// every weekday has <see cref="Charts.WeekdayMinDays"/> recorded days it shows
 /// a line at the chart's height instead, so nothing moves when it fills. The
 /// card head holds the range menu, or, on a card without one, the busiest day
-/// (<see cref="Callout"/>). The same chart as the web's WeekdayChart.
+/// (<see cref="Callout"/>). Half width beside <see cref="TimeOfDayChart"/>.
+/// The same chart as the web's WeekdayChart.
 /// </summary>
 public static class WeekdayChart
 {
@@ -304,22 +306,13 @@ public static class WeekdayChart
         var week = Charts.WeekdayAverages(days, weekStart);
         if (!week.Enough)
         {
-            var empty = new Grid { Height = height };
-            var line = OnyxText.Of(
+            return AverageColumns.Empty(
                 $"Each day of the week needs {Charts.WeekdayMinDays} recorded days to compare; this range has {week.RecordedDays} recorded {(week.RecordedDays == 1 ? "day" : "days")}.",
-                TextStyle.Small, OnyxTheme.TextDimBrush, wrap: true);
-            line.HorizontalAlignment = HorizontalAlignment.Center;
-            line.VerticalAlignment = VerticalAlignment.Center;
-            line.TextAlignment = TextAlignment.Center;
-            empty.Children.Add(line);
-            return empty;
+                height);
         }
-        var columns = week.Columns.Select(c => new Column(c.Label, c.Average ?? 0, c.Name)).ToList();
-        return new ColumnChart(columns, format, formatTick, height, animate, i =>
-        {
-            var c = week.Columns[i];
-            return new ColumnTip(format(c.Average ?? 0), "average", [new TooltipRow("Total", format(c.Total))], $"From {Charts.WeekdayCount(c)}");
-        }, Charts.WeekdayBarMax);
+        return AverageColumns.Plot(
+            [.. week.Columns.Select(c => (c.Label, c.Name, c.Average, c.Total, $"From {Charts.WeekdayCount(c)}"))],
+            format, formatTick, height, animate);
     }
 
     /// <summary>The card's callout: "Busiest day Monday · 3h 12m". Null when there is nothing to call out.</summary>
@@ -327,6 +320,64 @@ public static class WeekdayChart
     {
         var week = Charts.WeekdayAverages(days, weekStart);
         return week.Enough && week.Busiest is { } b ? $"Busiest day {b.Name} · {format(b.Average!.Value)}" : null;
+    }
+}
+
+/// <summary>
+/// The average day split into six blocks of four hours: which part of the day
+/// carries the most. The weekday chart's partner, half width beside it, with
+/// the same height, bars and tooltip. Every block is divided by the recorded
+/// days (<see cref="Charts.TimeOfDayAverages"/>), so the six add up to the
+/// average day. The same chart as the web's TimeOfDayChart.
+/// </summary>
+public static class TimeOfDayChart
+{
+    /// <param name="days">One entry per calendar day of the range, its 24 hours, or null hours when nothing was recorded.</param>
+    public static FrameworkElement Create(
+        IEnumerable<HourDay> days, Func<double, string> format, Func<double, string>? formatTick = null,
+        double height = Charts.WeekdayHeight, bool animate = true)
+    {
+        var day = Charts.TimeOfDayAverages(days);
+        var n = day.RecordedDays;
+        if (!day.Enough)
+        {
+            return AverageColumns.Empty(
+                $"The time of day needs {Charts.TimeOfDayMinDays} recorded days to compare; this range has {n} recorded {(n == 1 ? "day" : "days")}.",
+                height);
+        }
+        var from = $"From {n} {(n == 1 ? "day" : "days")}";
+        return AverageColumns.Plot([.. day.Blocks.Select(b => (b.Label, b.Title, b.Average, b.Total, from))], format, formatTick, height, animate);
+    }
+
+    /// <summary>The card's callout: "Busiest 20:00 · 1h 5m", the block's first hour, short enough for a half-width head. Null when there is nothing to call out.</summary>
+    public static string? Callout(IEnumerable<HourDay> days, Func<double, string> format)
+    {
+        var day = Charts.TimeOfDayAverages(days);
+        return day.Enough && day.Busiest is { } b ? $"Busiest {b.Label}:00 · {format(b.Average!.Value)}" : null;
+    }
+}
+
+/// <summary>The plot both average charts draw, and their not-enough-days line at the chart's height.</summary>
+internal static class AverageColumns
+{
+    public static ColumnChart Plot(
+        IReadOnlyList<(string Label, string Title, double? Average, double Total, string From)> columns,
+        Func<double, string> format, Func<double, string>? formatTick, double height, bool animate) =>
+        new([.. columns.Select(c => new Column(c.Label, c.Average ?? 0, c.Title))], format, formatTick, height, animate, i =>
+        {
+            var c = columns[i];
+            return new ColumnTip(format(c.Average ?? 0), "average", [new TooltipRow("Total", format(c.Total))], c.From);
+        }, Charts.WeekdayBarMax);
+
+    public static FrameworkElement Empty(string text, double height)
+    {
+        var empty = new Grid { Height = height };
+        var line = OnyxText.Of(text, TextStyle.Small, OnyxTheme.TextDimBrush, wrap: true);
+        line.HorizontalAlignment = HorizontalAlignment.Center;
+        line.VerticalAlignment = VerticalAlignment.Center;
+        line.TextAlignment = TextAlignment.Center;
+        empty.Children.Add(line);
+        return empty;
     }
 }
 

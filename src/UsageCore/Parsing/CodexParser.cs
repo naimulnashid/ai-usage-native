@@ -179,7 +179,8 @@ public static partial class CodexParser
                             ResolveProject(tick.Cwd ?? record.Cwd),
                             Dates.LocalDate(tick.TimestampMs, settings.LocalUtcOffsetHours),
                             tick.Model,
-                            gap);
+                            gap,
+                            Dates.LocalHour(tick.TimestampMs, settings.LocalUtcOffsetHours));
                     }
                 }
                 previousTick = tick.TimestampMs;

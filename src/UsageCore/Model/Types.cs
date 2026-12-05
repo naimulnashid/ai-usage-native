@@ -139,6 +139,20 @@ public sealed class UsageCell
     /// <summary>De-duplicated assistant messages (Codex: billed requests).</summary>
     public long Messages { get; set; }
     public double RuntimeSeconds { get; set; }
+
+    /// <summary>
+    /// <see cref="RuntimeSeconds"/> split by the local hour each gap ended in,
+    /// 24 values, for the time-of-day chart. Kept on combined cells only (a
+    /// model's cell leaves it null), and archived with the day. Null with
+    /// runtime above zero means the hours are not known: a day archived before
+    /// they were recorded, or a sum that includes one.
+    /// </summary>
+    public double[]? RuntimeByHour { get; set; }
+
+    /// <summary>Whether <see cref="RuntimeByHour"/> describes all of the runtime (true for a cell with none).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HoursKnown => RuntimeByHour is not null || RuntimeSeconds == 0;
+
     public long TotalTokens { get; set; }
 
     /// <summary>Estimated USD. Zero when unpriced - check <see cref="Unpriced"/>.</summary>
@@ -174,10 +188,29 @@ public sealed class UsageCell
         if (other.Reasoning is not null) Reasoning = (Reasoning ?? 0) + other.Reasoning;
         AddLongContext(other.LongContext);
         Messages += other.Messages;
+        // Hours survive a sum only when both sides know theirs: a day whose
+        // archive predates the hours would otherwise pass as a quiet part.
+        if (!HoursKnown || !other.HoursKnown) RuntimeByHour = null;
+        else if (other.RuntimeByHour is { } add)
+        {
+            RuntimeByHour ??= new double[24];
+            for (var h = 0; h < 24; h++) RuntimeByHour[h] += add[h];
+        }
         RuntimeSeconds += other.RuntimeSeconds;
         TotalTokens += other.TotalTokens;
         CostUsd += other.CostUsd;
         Unpriced |= other.Unpriced;
+    }
+
+    /// <summary>Adds runtime that ended in a local hour, to the total and to that hour.</summary>
+    public void AddRuntimeAt(int hour, double seconds)
+    {
+        if (HoursKnown)
+        {
+            RuntimeByHour ??= new double[24];
+            RuntimeByHour[hour] += seconds;
+        }
+        RuntimeSeconds += seconds;
     }
 
     /// <summary>
@@ -190,7 +223,12 @@ public sealed class UsageCell
         if (other is { } add) LongContext = LongContext is { } have ? have.Plus(add) : add;
     }
 
-    public UsageCell Clone() => (UsageCell)MemberwiseClone();
+    public UsageCell Clone()
+    {
+        var copy = (UsageCell)MemberwiseClone();
+        copy.RuntimeByHour = RuntimeByHour?.ToArray();
+        return copy;
+    }
 }
 
 /// <summary>Per-model cells plus their combined total.</summary>

@@ -51,6 +51,24 @@ public class ViewTests
     }
 
     [Fact]
+    public void RuntimeHourDaysAreZeroWhenIdle_AndUnknownWhenTheHoursWereNeverRecorded()
+    {
+        var withHours = new UsageCell { Messages = 1 };
+        withHours.AddRuntimeAt(21, 1800);
+        var daily = new List<DailyEntry>
+        {
+            new() { Date = "2026-08-05", Combined = new UsageCell { Messages = 1, RuntimeSeconds = 5400 } }, // archived before hours
+            new() { Date = "2026-08-09", Combined = withHours },
+        };
+        var days = DayRanges.RuntimeHourDays(daily, DayRange.All, "2026-08-10", earliest: null);
+        Assert.Equal(6, days.Count);
+        Assert.Null(days[0].Hours);
+        Assert.Equal(0, days[1].Hours!.Sum());
+        Assert.Equal(0.5, days.Single(d => d.Date == "2026-08-09").Hours![21]);
+        Assert.Null(DayRanges.RuntimeHourDays(daily, DayRange.Last30, "2026-08-10", earliest: "2026-08-01")[0].Hours);
+    }
+
+    [Fact]
     public void StreaksRunToTodayOrYesterday()
     {
         Assert.Equal((3, 3), Dates.Streaks(["2026-08-07", "2026-08-08", "2026-08-09"], "2026-08-10"));
