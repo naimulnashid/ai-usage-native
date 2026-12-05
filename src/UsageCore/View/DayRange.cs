@@ -91,4 +91,37 @@ public static class DayRanges
         }
         return new UsageBucket { PerModel = perModel, Combined = combined };
     }
+
+    /// <summary>
+    /// Runtime in hours for every calendar day of a window, for the weekday
+    /// chart. An idle day inside the history is a real zero; a day before
+    /// <paramref name="earliest"/> (the first day the history covers) is not
+    /// recorded, so it is null and the weekday average leaves it out. "All
+    /// days" runs from the first dated day to today. The undated bucket is not
+    /// a day.
+    /// </summary>
+    public static List<DayPoint> RuntimeHours(IReadOnlyList<DailyEntry> daily, DayRange range, string today, string? earliest)
+    {
+        if (!Dates.IsDayKey(today)) return [];
+        var byDate = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var d in daily)
+            if (Dates.IsDayKey(d.Date)) byDate[d.Date] = d.Combined.RuntimeSeconds / 3600;
+        var end = Dates.ToDate(today);
+        DateOnly start;
+        if (range == DayRange.All)
+        {
+            var first = byDate.Keys.Order(StringComparer.Ordinal).FirstOrDefault();
+            if (first is null) return [];
+            start = Dates.ToDate(first);
+        }
+        else start = end.AddDays(-((range switch { DayRange.Last30 => 30, DayRange.Last60 => 60, _ => 90 }) - 1));
+        DateOnly? floor = earliest is not null && Dates.IsDayKey(earliest) ? Dates.ToDate(earliest) : null;
+        var days = new List<DayPoint>();
+        for (var day = start; day <= end; day = day.AddDays(1))
+        {
+            var key = Dates.ToKey(day);
+            days.Add(new DayPoint(key, floor is { } f && day < f ? null : byDate.GetValueOrDefault(key)));
+        }
+        return days;
+    }
 }

@@ -14,6 +14,12 @@ public sealed record StackSeries(string Key, string Id, string Name, string? Col
 /// <summary>One day of a stacked timeline. An unrecorded day holds zeros so the bands stay continuous.</summary>
 public sealed record StackDay(string Date, bool Recorded, double Total, IReadOnlyDictionary<string, double> Values);
 
+/// <summary>One weekday's column: <c>Weekday</c> is 0 = Sunday ... 6 = Saturday; <c>Days</c> the recorded days it rests on.</summary>
+public sealed record WeekdayColumn(int Weekday, string Label, string Name, int Days, double Total, double? Average);
+
+/// <summary>Seven columns, the first day of the week first. Draw the chart only when <c>Enough</c>.</summary>
+public sealed record WeekdaySummary(IReadOnlyList<WeekdayColumn> Columns, int RecordedDays, bool Enough, WeekdayColumn? Busiest, WeekdayColumn? Quietest);
+
 /// <summary>
 /// Arithmetic for the charts (rulebook: components, "Charts"). The same rules
 /// as reference/web/chartRules.ts, held to the same cases, so a day is marked,
@@ -150,6 +156,51 @@ public static class Charts
         }
         return (series, days);
     }
+
+    /// <summary>How many recorded days each weekday needs before the chart is drawn: with one, a column is just a day.</summary>
+    public const int WeekdayMinDays = 2;
+
+    private static readonly string[] WeekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    /// <summary>
+    /// The average day for each weekday, the first day of the week first
+    /// (<paramref name="weekStart"/>: 0 = Sunday ... 6 = Saturday, the house
+    /// default). An average, not a total: a range holds five of some weekdays
+    /// and four of others. The divisor is the RECORDED days of that weekday: a
+    /// recorded quiet day counts, an unrecorded one (null) does not.
+    /// </summary>
+    public static WeekdaySummary WeekdayAverages(IEnumerable<DayPoint> points, int weekStart = 6)
+    {
+        var totals = new double[7];
+        var counts = new int[7];
+        var recorded = 0;
+        foreach (var p in points)
+        {
+            if (p.Value is not { } value) continue;
+            var day = (int)ParseDay(p.Date).DayOfWeek;
+            totals[day] += value;
+            counts[day]++;
+            recorded++;
+        }
+        var columns = Enumerable.Range(0, 7).Select(i =>
+        {
+            var weekday = (weekStart + i) % 7;
+            var name = WeekdayNames[weekday];
+            var days = counts[weekday];
+            return new WeekdayColumn(weekday, name[..3], name, days, totals[weekday], days > 0 ? totals[weekday] / days : null);
+        }).ToList();
+        WeekdayColumn? busiest = null, quietest = null;
+        foreach (var c in columns)
+        {
+            if (c.Average is not { } avg) continue;
+            if (avg > 0 && (busiest is null || avg > busiest.Average)) busiest = c;
+            if (quietest is null || avg < quietest.Average) quietest = c;
+        }
+        return new WeekdaySummary(columns, recorded, columns.All(c => c.Days >= WeekdayMinDays), busiest, quietest);
+    }
+
+    /// <summary>"9 Mondays", "1 Monday": what a column's average rests on.</summary>
+    public static string WeekdayCount(WeekdayColumn column) => $"{column.Days} {column.Name}{(column.Days == 1 ? "" : "s")}";
 }
 
 /// <summary>

@@ -3,6 +3,16 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.16.0 - 2026-12-05
+
+- **By day of week.** A new chart after the heat map, on the overview and on
+  each project's page, shows the average runtime of each day of the week, so
+  you can see which days you work most. Each column averages that weekday's
+  days in the range, quiet days included; hover it for the total and how many
+  days it rests on. Its range menu offers the last 30 days, the last 90 or
+  every day; a project page opens on every day. The week starts on the day
+  set by `weekStartsOn`, as the heat map does.
+
 ## 0.15.0 - 2026-12-05
 
 The app now follows the Onyx design system, which the author's other apps

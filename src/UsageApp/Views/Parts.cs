@@ -395,6 +395,27 @@ public static class Parts
         return stack;
     }
 
+    /// <summary>
+    /// Onyx's weekday chart of runtime: the average day for each day of the
+    /// week, first day as the heat map's (the weekStartsOn setting), so the
+    /// busy days of the week stand out. Runtime,
+    /// not spend, because the question is where the time goes (owner,
+    /// 2026-12-05). Full width, after the heat map, with a range menu: 30 days
+    /// on the overview, every day on a project page.
+    /// </summary>
+    /// <param name="earliest">The first day the history covers: a day before it is not recorded, not idle.</param>
+    public static Border WeekdayPanel(IReadOnlyList<DailyEntry> daily, string today, string? earliest, WeekStart weekStart, DayRange initial)
+    {
+        var first = (int)HeatmapFigure.FirstDay(weekStart);
+        static string Hours(double h) => Format.Duration(h * 3600);
+        static string Tick(double h) => h <= 0 ? "0" : Format.Duration(h * 3600);
+        UIElement Chart(DayRange range, bool animate) =>
+            WeekdayChart.Create(DayRanges.RuntimeHours(daily, range, today, earliest), Hours, Tick, first, animate: animate);
+        var body = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = Chart(initial, true) };
+        var picker = RangePicker.Create("Days shown in By day of week", range => body.Content = Chart(range, true), initial, RangePicker.ProjectRanges);
+        return Ui.Panel("By day of week", "Average runtime per day", picker, body);
+    }
+
     /// <summary>A panel whose body swaps when its range picker changes.</summary>
     /// <param name="initial">The range it opens on: 30 days on the overview, every day on a project page.</param>
     public static Border StackedPanel(string title, string subtitle, IReadOnlyList<DailyEntry> daily, string today, bool spend, DayRange initial = DayRange.Last30)

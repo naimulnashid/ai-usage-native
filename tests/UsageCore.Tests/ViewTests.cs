@@ -26,6 +26,31 @@ public class ViewTests
     }
 
     [Fact]
+    public void RuntimeHoursFillIdleDaysWithZero_AndDaysBeforeTheHistoryWithNothing()
+    {
+        var daily = new List<DailyEntry>
+        {
+            new() { Date = "2026-08-05", Combined = new UsageCell { Messages = 1, RuntimeSeconds = 5400 } },
+            new() { Date = "2026-08-09", Combined = new UsageCell { Messages = 1, RuntimeSeconds = 1800 } },
+            new() { Date = Dates.UnknownDate, Combined = new UsageCell { Messages = 1, RuntimeSeconds = 99_000 } },
+        };
+        var window = DayRanges.RuntimeHours(daily, DayRange.Last30, "2026-08-10", earliest: "2026-08-01");
+        Assert.Equal(30, window.Count);
+        Assert.Equal("2026-07-12", window[0].Date);
+        Assert.Null(window[0].Value);
+        Assert.Null(window.Single(d => d.Date == "2026-07-31").Value);
+        Assert.Equal(0, window.Single(d => d.Date == "2026-08-01").Value);
+        Assert.Equal(1.5, window.Single(d => d.Date == "2026-08-05").Value);
+        Assert.Equal(0, window[^1].Value);
+
+        var all = DayRanges.RuntimeHours(daily, DayRange.All, "2026-08-10", earliest: null);
+        Assert.Equal(["2026-08-05", "2026-08-10"], new[] { all[0].Date, all[^1].Date });
+        Assert.Equal(6, all.Count);
+        Assert.Equal(2.0, all.Sum(d => d.Value));
+        Assert.Empty(DayRanges.RuntimeHours([], DayRange.All, "2026-08-10", null));
+    }
+
+    [Fact]
     public void StreaksRunToTodayOrYesterday()
     {
         Assert.Equal((3, 3), Dates.Streaks(["2026-08-07", "2026-08-08", "2026-08-09"], "2026-08-10"));
