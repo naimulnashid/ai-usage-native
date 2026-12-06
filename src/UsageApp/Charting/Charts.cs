@@ -23,6 +23,7 @@ namespace UsageApp.Charting;
  *   StackedChart  a daily value split by named thing: one band each
  *   WeekdayChart  the average day for each day of the week: seven columns
  *   TimeOfDayChart the average day in six four-hour blocks, beside WeekdayChart
+ *   MonthChart    the average day of each of the last twelve months, beside WeekdayChart
  *   DonutChart    shares of a whole, with the total in the centre
  *
  * Each takes values and the product's own formatters. Put one in a card whose
@@ -198,17 +199,20 @@ public sealed class ColumnChart : ChartSurface
     private readonly Func<double, string> _format, _formatTick;
     private readonly Func<int, ColumnTip>? _tip;
     private readonly double _total, _barMax;
+    private readonly bool _everyLabel;
     private readonly List<(double X, double Width)> _bands = [];
     private Rectangle? _wash;
     private double _plotBottom;
 
     /// <param name="tip">A column's tooltip by index, where the share of the total means nothing (an average). Optional.</param>
     /// <param name="barMax">The widest a bar may be, centred in its slot; a few columns across a full row stay columns.</param>
+    /// <param name="everyLabel">False drops labels that would touch (twelve months at half width); hours and weekdays show every one.</param>
     public ColumnChart(
         IReadOnlyList<Column> columns, Func<double, string> format, Func<double, string>? formatTick = null, double height = 260,
-        bool animate = true, Func<int, ColumnTip>? tip = null, double barMax = double.PositiveInfinity)
+        bool animate = true, Func<int, ColumnTip>? tip = null, double barMax = double.PositiveInfinity, bool everyLabel = true)
         : base(height, animate)
     {
+        _everyLabel = everyLabel;
         _columns = columns;
         _tip = tip;
         _barMax = barMax;
@@ -251,7 +255,7 @@ public sealed class ColumnChart : ChartSurface
             });
         }
         Plot.Children.Add(layer);
-        ChartKit.CategoryLabels(Plot, [.. _columns.Select(c => c.Label)], centres, _plotBottom + ChartKit.XAxisHeight / 2 + 2, plotLeft, plotRight, every: true);
+        ChartKit.CategoryLabels(Plot, [.. _columns.Select(c => c.Label)], centres, _plotBottom + ChartKit.XAxisHeight / 2 + 2, plotLeft, plotRight, every: _everyLabel);
         if (animate) ChartKit.GrowUp(layer, _plotBottom);
     }
 
@@ -307,7 +311,7 @@ public static class WeekdayChart
         if (!week.Enough)
         {
             return AverageColumns.Empty(
-                $"Each day of the week needs {Charts.WeekdayMinDays} recorded days to compare; this range has {week.RecordedDays} recorded {(week.RecordedDays == 1 ? "day" : "days")}.",
+                $"Each day of the week needs {(Charts.WeekdayMinDays == 1 ? "a recorded day" : $"{Charts.WeekdayMinDays} recorded days")} to compare; this range has {week.RecordedDays} recorded {(week.RecordedDays == 1 ? "day" : "days")}.",
                 height);
         }
         return AverageColumns.Plot(
@@ -315,11 +319,11 @@ public static class WeekdayChart
             format, formatTick, height, animate);
     }
 
-    /// <summary>The card's callout: "Busiest day Monday · 3h 12m". Null when there is nothing to call out.</summary>
+    /// <summary>The card's callout: "Busiest day Monday Â· 3h 12m". Null when there is nothing to call out.</summary>
     public static string? Callout(IEnumerable<DayPoint> days, Func<double, string> format, int weekStart = 6)
     {
         var week = Charts.WeekdayAverages(days, weekStart);
-        return week.Enough && week.Busiest is { } b ? $"Busiest day {b.Name} · {format(b.Average!.Value)}" : null;
+        return week.Enough && week.Busiest is { } b ? $"Busiest day {b.Name} Â· {format(b.Average!.Value)}" : null;
     }
 }
 
@@ -349,11 +353,44 @@ public static class TimeOfDayChart
         return AverageColumns.Plot([.. day.Blocks.Select(b => (b.Label, b.Title, b.Average, b.Total, from))], format, formatTick, height, animate);
     }
 
-    /// <summary>The card's callout: "Busiest 20:00 · 1h 5m", the block's first hour, short enough for a half-width head. Null when there is nothing to call out.</summary>
+    /// <summary>The card's callout: "Busiest 20:00 Â· 1h 5m", the block's first hour, short enough for a half-width head. Null when there is nothing to call out.</summary>
     public static string? Callout(IEnumerable<HourDay> days, Func<double, string> format)
     {
         var day = Charts.TimeOfDayAverages(days);
-        return day.Enough && day.Busiest is { } b ? $"Busiest {b.Label}:00 · {format(b.Average!.Value)}" : null;
+        return day.Enough && day.Busiest is { } b ? $"Busiest {b.Label}:00 Â· {format(b.Average!.Value)}" : null;
+    }
+}
+
+/// <summary>
+/// The average day of each of the last twelve months, the weekday chart's
+/// partner where the page already has an hour-of-day chart. An average per
+/// recorded day, never a total (the current month is partial); the tooltip
+/// gives the total. A month with no recorded day draws no bar. No range menu:
+/// the card head shows <see cref="Callout"/>. The same chart as the web's MonthChart.
+/// </summary>
+public static class MonthChart
+{
+    /// <param name="days">Every recorded day, all history: <see cref="Charts.FillDays"/>.</param>
+    public static FrameworkElement Create(
+        IEnumerable<DayPoint> days, Func<double, string> format, Func<double, string>? formatTick = null,
+        double height = Charts.WeekdayHeight, bool animate = true)
+    {
+        var year = Charts.MonthAverages(days);
+        if (!year.Enough)
+        {
+            var n = year.Columns.Count(c => c.Days > 0);
+            return AverageColumns.Empty($"Months need {Charts.MonthMin} with recorded days to compare; there {(n == 1 ? "is" : "are")} {n} so far.", height);
+        }
+        return AverageColumns.Plot(
+            [.. year.Columns.Select(c => (c.Label, c.Title, c.Average, c.Total, $"From {c.Days} {(c.Days == 1 ? "day" : "days")}"))],
+            format, formatTick, height, animate, everyLabel: false);
+    }
+
+    /// <summary>The card's callout: "Busiest November Â· 2.4 GB". Null when there is nothing to call out.</summary>
+    public static string? Callout(IEnumerable<DayPoint> days, Func<double, string> format)
+    {
+        var year = Charts.MonthAverages(days);
+        return year.Enough && year.Busiest is { } b ? $"Busiest {b.Title[..b.Title.IndexOf(' ')]} Â· {format(b.Average!.Value)}" : null;
     }
 }
 
@@ -362,12 +399,12 @@ internal static class AverageColumns
 {
     public static ColumnChart Plot(
         IReadOnlyList<(string Label, string Title, double? Average, double Total, string From)> columns,
-        Func<double, string> format, Func<double, string>? formatTick, double height, bool animate) =>
+        Func<double, string> format, Func<double, string>? formatTick, double height, bool animate, bool everyLabel = true) =>
         new([.. columns.Select(c => new Column(c.Label, c.Average ?? 0, c.Title))], format, formatTick, height, animate, i =>
         {
             var c = columns[i];
             return new ColumnTip(format(c.Average ?? 0), "average", [new TooltipRow("Total", format(c.Total))], c.From);
-        }, Charts.WeekdayBarMax);
+        }, Charts.WeekdayBarMax, everyLabel);
 
     public static FrameworkElement Empty(string text, double height)
     {

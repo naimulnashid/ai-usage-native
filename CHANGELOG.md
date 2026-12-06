@@ -3,6 +3,11 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.17.1 - 2026-12-06
+
+- **By day of week draws with one recorded day per weekday** (it needed two),
+  so its 7-day range compares the last seven days instead of showing a note.
+
 ## 0.17.0 - 2026-12-05
 
 - **By time of day.** A new chart beside By day of week shows the average

@@ -26,6 +26,12 @@ public sealed record TimeBlock(int From, string Label, string Title, double Tota
 /// <summary>Six blocks of the average recorded day. Draw the chart only when <c>Enough</c>.</summary>
 public sealed record TimeOfDaySummary(IReadOnlyList<TimeBlock> Blocks, int RecordedDays, bool Enough, TimeBlock? Busiest, TimeBlock? Quietest);
 
+/// <summary>One month's column: <c>Month</c> "2026-11", <c>Label</c> "Nov", <c>Title</c> "November 2026"; <c>Days</c> the recorded days.</summary>
+public sealed record MonthColumn(string Month, string Label, string Title, int Days, double Total, double? Average);
+
+/// <summary>The last twelve months. Draw the chart only when <c>Enough</c>.</summary>
+public sealed record MonthSummary(IReadOnlyList<MonthColumn> Columns, bool Enough, MonthColumn? Busiest, MonthColumn? Quietest);
+
 /// <summary>Seven columns, the first day of the week first. Draw the chart only when <c>Enough</c>.</summary>
 public sealed record WeekdaySummary(IReadOnlyList<WeekdayColumn> Columns, int RecordedDays, bool Enough, WeekdayColumn? Busiest, WeekdayColumn? Quietest);
 
@@ -166,8 +172,12 @@ public static class Charts
         return (series, days);
     }
 
-    /// <summary>How many recorded days each weekday needs before the chart is drawn: with one, a column is just a day.</summary>
-    public const int WeekdayMinDays = 2;
+    /// <summary>
+    /// How many recorded days each weekday needs before the chart is drawn:
+    /// one, so the last seven days can be compared (owner, 2026-12-06; it was
+    /// two, which left a 7-day range blank).
+    /// </summary>
+    public const int WeekdayMinDays = 1;
 
     /// <summary>
     /// The weekday chart's height and widest bar: it takes a full row, and seven
@@ -252,6 +262,53 @@ public static class Charts
             if (quietest is null || avg < quietest.Average) quietest = b;
         }
         return new TimeOfDaySummary(blocks, recorded, recorded >= TimeOfDayMinDays, busiest, quietest);
+    }
+
+    /// <summary>How many months the month chart shows: a year, so a season repeats once.</summary>
+    public const int MonthsShown = 12;
+
+    /// <summary>How many months need a recorded day before the month chart is drawn.</summary>
+    public const int MonthMin = 2;
+
+    private static readonly string[] MonthNamesLong =
+        ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+    /// <summary>
+    /// The average recorded day of each of the last <paramref name="months"/>
+    /// calendar months, ending with the month of the last point. An average,
+    /// never a total: the current month is partial. A month with no recorded
+    /// day has no average; a recorded quiet day counts.
+    /// </summary>
+    public static MonthSummary MonthAverages(IEnumerable<DayPoint> points, int months = MonthsShown)
+    {
+        var totals = new Dictionary<string, (double Total, int Days)>(StringComparer.Ordinal);
+        var last = "";
+        foreach (var p in points)
+        {
+            var month = p.Date[..7];
+            if (string.CompareOrdinal(month, last) > 0) last = month;
+            if (p.Value is not { } v) continue;
+            var m = totals.GetValueOrDefault(month);
+            totals[month] = (m.Total + v, m.Days + 1);
+        }
+        if (last.Length == 0) return new MonthSummary([], false, null, null);
+        var end = new DateOnly(int.Parse(last[..4], CultureInfo.InvariantCulture), int.Parse(last[5..], CultureInfo.InvariantCulture), 1);
+        var columns = Enumerable.Range(0, months).Select(i =>
+        {
+            var d = end.AddMonths(i - months + 1);
+            var key = d.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var m = totals.GetValueOrDefault(key);
+            var name = MonthNamesLong[d.Month - 1];
+            return new MonthColumn(key, name[..3], $"{name} {d.Year}", m.Days, m.Total, m.Days > 0 ? m.Total / m.Days : null);
+        }).ToList();
+        MonthColumn? busiest = null, quietest = null;
+        foreach (var c in columns)
+        {
+            if (c.Average is not { } avg) continue;
+            if (avg > 0 && (busiest is null || avg > busiest.Average)) busiest = c;
+            if (quietest is null || avg < quietest.Average) quietest = c;
+        }
+        return new MonthSummary(columns, columns.Count(c => c.Days > 0) >= MonthMin, busiest, quietest);
     }
 
     /// <summary>"9 Mondays", "1 Monday": what a column's average rests on.</summary>
