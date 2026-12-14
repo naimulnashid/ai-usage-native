@@ -3,6 +3,13 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.17.2 - 2026-12-14
+
+- **Antigravity: one band per Gemini model.** Antigravity began logging
+  Gemini 4 Hydrogen under a second id, so it showed as two models. An id
+  that only adds an effort level (High, XHigh, ...) now counts as its model,
+  on days already archived too. No total changes.
+
 ## 0.17.1 - 2026-12-06
 
 - **By day of week draws with one recorded day per weekday** (it needed two),

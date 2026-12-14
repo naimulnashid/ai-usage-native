@@ -187,7 +187,11 @@ public static class HistoryArchive
                     combined.Messages = Math.Max(0, combined.Messages - normalized.Messages);
                     continue;
                 }
-                perModel[model] = normalized;
+                // Ids the parser now folds (Antigravity's effort levels) join
+                // their model here too, or archived days would keep the old band.
+                var key = AntigravityParser.FoldEffort(model);
+                if (perModel.TryGetValue(key, out var have)) have.AddCell(normalized);
+                else perModel[key] = normalized;
             }
         }
         return new UsageBucket { PerModel = perModel, Combined = combined };

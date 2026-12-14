@@ -237,7 +237,7 @@ public static class AntigravityParser
     /// </summary>
     public static string ModelKey(string? id, string? displayName)
     {
-        if (id is { Length: > 0 } && !id.EndsWith("-default", StringComparison.Ordinal)) return id;
+        if (id is { Length: > 0 } && !id.EndsWith("-default", StringComparison.Ordinal)) return FoldEffort(id);
         if (displayName is { Length: > 0 })
         {
             var name = displayName;
@@ -247,6 +247,24 @@ public static class AntigravityParser
             if (name.Length > 0) return name;
         }
         return id is { Length: > 0 } ? id : "(unknown)";
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex EffortSuffix =
+        new(@"^(gemini-.+?)(?:-tiered)?-(?:low|medium|high|xhigh)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// A Gemini id with an effort level (<c>gemini-4-hydrogen-high</c>,
+    /// <c>-tiered-high</c>, <c>-tiered-xhigh</c>) is the model itself: the alias
+    /// path already drops "(High)" from a display name, and Antigravity logged
+    /// the same model both ways in one week, splitting it into two bands.
+    /// Gemini only: Claude Opus's <c>-high</c> has no plain twin to join. Also
+    /// applied to archived days (<see cref="History.HistoryArchive"/>), so days
+    /// stored under the old ids fold too.
+    /// </summary>
+    public static string FoldEffort(string model)
+    {
+        var m = EffortSuffix.Match(model);
+        return m.Success ? m.Groups[1].Value : model;
     }
 
     private static List<DiscoveredFile> Discover(string home, List<string> warnings)

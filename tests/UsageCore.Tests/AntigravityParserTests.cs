@@ -89,6 +89,19 @@ public class AntigravityParserTests
     }
 
     [Fact]
+    public void Trap5_AGeminiIdWithAnEffortLevelIsTheModelItself()
+    {
+        Assert.Equal("gemini-4-hydrogen", AntigravityParser.ModelKey("gemini-4-hydrogen-tiered-high", "Gemini 4 Hydrogen (High)"));
+        Assert.Equal("gemini-4-hydrogen", AntigravityParser.ModelKey("gemini-4-hydrogen-tiered-xhigh", null));
+        Assert.Equal("gemini-4-hydrogen", AntigravityParser.ModelKey("gemini-4-hydrogen-high", null));
+        Assert.Equal("gemini-4-hydrogen", AntigravityParser.ModelKey("gemini-4-hydrogen", null));
+        // A plan and an unknown suffix are not effort levels; Claude keeps its own id.
+        Assert.Equal("gemini-4-argon-trial", AntigravityParser.ModelKey("gemini-4-argon-trial", null));
+        Assert.Equal("gemini-4-hydrogen-sonar", AntigravityParser.ModelKey("gemini-4-hydrogen-sonar", null));
+        Assert.Equal("claude-opus-5-5-high", AntigravityParser.ModelKey("claude-opus-5-5-high", null));
+    }
+
+    [Fact]
     public void Trap6_ABrowserSubagentsUsageOnItsToolStepIsCounted_UnderTheModelItsNumberNames()
     {
         using var tmp = new TempDir();

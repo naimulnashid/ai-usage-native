@@ -88,6 +88,31 @@ public class HistoryTests
     }
 
     [Fact]
+    public void ArchivedEffortIdsFoldIntoTheirModel_DayAndProject()
+    {
+        var days = HistoryArchive.SanitizeDays(JsonNode.Parse("""
+            {
+              "2026-12-06": {
+                "combined": { "messages": 5, "totalTokens": 50, "costUsd": 5 },
+                "perModel": {
+                  "gemini-4-hydrogen": { "messages": 2, "totalTokens": 20, "costUsd": 2 },
+                  "gemini-4-hydrogen-tiered-high": { "messages": 3, "totalTokens": 30, "costUsd": 3 }
+                },
+                "projects": { "my-app": { "combined": { "messages": 3, "totalTokens": 30 },
+                  "perModel": { "gemini-4-hydrogen-tiered-high": { "messages": 3, "totalTokens": 30 } } } }
+              }
+            }
+            """) as JsonObject, "history.json", []);
+
+        var day = days["2026-12-06"];
+        var model = Assert.Single(day.PerModel);
+        Assert.Equal("gemini-4-hydrogen", model.Key);
+        Assert.Equal(5, model.Value.Messages);
+        Assert.Equal(50, model.Value.TotalTokens);
+        Assert.Equal("gemini-4-hydrogen", Assert.Single(day.Projects["my-app"].PerModel).Key);
+    }
+
+    [Fact]
     public void RoundTripsThroughDisk()
     {
         using var tmp = new TempDir();
