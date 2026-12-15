@@ -9,4 +9,9 @@
   <ItemGroup>
     <ProjectReference Include="..\UsageCore\UsageCore.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- Invented logos for the demo projects; the project site draws the same files. -->
+    <EmbeddedResource Include="DemoLogos\*.svg" LogicalName="DemoLogos/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

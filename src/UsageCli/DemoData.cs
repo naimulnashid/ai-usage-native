@@ -111,11 +111,13 @@ internal static class DemoData
         var codex = WriteCodex(target);
         // Written last, so the other agents' data stays what it was before Antigravity.
         var antigravity = WriteAntigravity(target);
+        var logos = WriteLogos(target);
 
         Console.WriteLine($"Demo transcripts written to {target}");
         Console.WriteLine($"  Claude Code  {claude.Files} files ({claude.Sessions} sessions, plus subagents)");
         Console.WriteLine($"  Codex        {codex.Files} files ({codex.Threads} threads, plus auto-reviews)");
         Console.WriteLine($"  Antigravity  {antigravity.Files} files ({antigravity.Conversations} conversations, plus subagents and one IDE copy)");
+        Console.WriteLine($"  Logos        {logos} project logos, in the demo's data folder");
         Console.WriteLine();
         Console.WriteLine("Point the app at them (PowerShell):");
         Console.WriteLine();
@@ -128,6 +130,32 @@ internal static class DemoData
         Console.WriteLine("folded into your real archive, and the archive keeps whichever copy of");
         Console.WriteLine("a day has more messages. That is not reversible.");
         return 0;
+    }
+
+    /// <summary>
+    /// Each agent's projects get an invented logo in the demo's own data folder
+    /// (<c>appdata\project-logos\&lt;agent&gt;\</c>), so screenshots show logos and
+    /// the colours taken from them, as real use does. All agents finds them
+    /// through its fallback to the agents' folders.
+    /// </summary>
+    private static int WriteLogos(string root)
+    {
+        var assembly = typeof(DemoData).Assembly;
+        var count = 0;
+        foreach (var (slug, projects) in new[] { ("claude", ClaudeProjects), ("codex", CodexProjects), ("antigravity", AntigravityProjects) })
+        {
+            var dir = Path.Combine(root, "appdata", "project-logos", slug);
+            Directory.CreateDirectory(dir);
+            foreach (var (name, _) in projects)
+            {
+                using var source = assembly.GetManifestResourceStream($"DemoLogos/{name}.svg")
+                    ?? throw new InvalidOperationException($"No demo logo for {name}: add DemoLogos/{name}.svg.");
+                using var file = File.Create(Path.Combine(dir, $"{name}.svg"));
+                source.CopyTo(file);
+                count++;
+            }
+        }
+        return count;
     }
 
     /// <summary>One assistant turn as Claude Code writes it: partials, then the truth.</summary>
