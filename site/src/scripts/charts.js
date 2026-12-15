@@ -52,6 +52,22 @@ const pct = (x) => `${(x * 100).toFixed(1)}%`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const initials = (name) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
+/*
+  The demo projects' invented logos: the files `aiusage demo-data` writes for
+  the app's screenshots. Each tile's colour is inside the band the app fits a
+  logo's colour to (ProjectColors.FitForCharts), so it is the project's colour
+  here as it is in the app.
+*/
+const LOGO_FILES = import.meta.glob('../../../src/UsageCli/DemoLogos/*.svg', { eager: true, query: '?raw', import: 'default' });
+const LOGOS = Object.fromEntries(Object.entries(LOGO_FILES).map(([path, svg]) => [
+  path.split('/').pop().replace(/\.svg$/, ''),
+  { src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, color: svg.match(/fill="(#[0-9A-Fa-f]{6})"/)[1].toUpperCase() },
+]));
+/** A project's logo, else its initials, as the app falls back. */
+const logo = (name, cls = 'logo') => (LOGOS[name]
+  ? `<img class="${cls} logo-img" src="${LOGOS[name].src}" alt="">`
+  : `<span class="${cls}">${initials(name)}</span>`);
+
 /* ------------------------------------------------------------------ data */
 
 function mulberry32(seed) {
@@ -238,7 +254,9 @@ function build(key) {
   const combined = recorded.reduce((a, d) => add(a, { ...d.combined }), cell());
   const perModel = cfg.models.map((_, mi) => recorded.reduce((a, d) => add(a, { ...d.perModel[mi] }), cell()));
   const projects = [...projectTotals.values()].filter((p) => p.cost > 0).sort((a, b) => b.cost - a.cost);
-  projects.forEach((p, i) => { p.color = PROJECT_COLORS[i % PROJECT_COLORS.length]; });
+  // A logo's colour first, then the fallbacks in report order, as in the app.
+  let fallback = 0;
+  projects.forEach((p) => { p.color = LOGOS[p.name]?.color ?? PROJECT_COLORS[fallback++ % PROJECT_COLORS.length]; });
 
   // Streaks, ending today.
   let current = 0, longest = 0, run = 0;
@@ -450,11 +468,15 @@ function drawCards(d) {
       <div class="v">${value}</div><div class="s" title="${esc(sub)}">${esc(sub)}</div></div>`).join('');
 }
 
-let heatExpanded = false;
-function drawHeat(d) {
+const heatExpanded = { spend: false, tokens: false };
+/** Daily activity (spend) or Daily token activity: the same strip, counting a different thing. */
+function drawHeat(d, measure = 'spend') {
+  const byTokens = measure === 'tokens';
+  const value = (x) => (byTokens ? totalTokens(x.combined) : x.combined.cost);
+  const fmt = byTokens ? (v) => `${tokens(v)} tokens` : usd;
   const ramp = d.cfg.ramp[isLight() ? 'light' : 'dark'];
-  const byTime = new Map(d.all.map((x) => [x.date.getTime(), x.combined.cost]));
-  const max = Math.max(...d.all.map((x) => x.combined.cost));
+  const byTime = new Map(d.all.map((x) => [x.date.getTime(), value(x)]));
+  const max = Math.max(...d.all.map(value));
   const level = (v) => (v <= 0 ? 0 : Math.min(5, 1 + Math.floor((v / max) * 5)));
   const mondayOf = (t) => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY_MS;
 
@@ -472,21 +494,24 @@ function drawHeat(d) {
         const t = startMon + (w * 7 + dow) * DAY_MS;
         if (t > END.getTime() || !byTime.has(t)) { cells += '<span></span>'; continue; }
         const v = byTime.get(t);
-        const tip = `<b>${fmtDayLong(new Date(t))}</b>${v > 0 ? usd(v) : 'No usage'}`;
+        const tip = `<b>${fmtDayLong(new Date(t))}</b>${v > 0 ? fmt(v) : 'No usage'}`;
         cells += `<span class="hm-cell fade" style="background:${ramp[level(v)]}" data-tip="${esc(tip)}"></span>`;
       }
     });
-    return (label ? `<div class="hm-block-label">${label}</div>` : '') + `<div class="hm" role="img" aria-label="Spend per day, ${label || 'the last 26 weeks'}">${cells}</div>`;
+    return (label ? `<div class="hm-block-label">${label}</div>` : '') + `<div class="hm" role="img" aria-label="${byTokens ? 'Tokens' : 'Spend'} per day, ${label || 'the last 26 weeks'}">${cells}</div>`;
   }
 
   const lastMon = mondayOf(END.getTime());
   let html;
-  const sum = (from, to) => d.all.slice(from, to).reduce((s, x) => s + x.combined.cost, 0);
+  const sum = (from, to) => d.all.slice(from, to).reduce((s, x) => s + value(x), 0);
   const n = d.all.length;
   const thisWeek = sum(n - 7, n), prevWeek = sum(n - 14, n - 7);
   const change = prevWeek > 0 ? (thisWeek - prevWeek) / prevWeek : 0;
-  if (!heatExpanded) {
-    html = `<div class="hm-top"><b class="${change >= 0 ? 'up' : 'down'}">${change >= 0 ? '↑' : '↓'} ${Math.abs(change * 100).toFixed(0)}%</b> vs previous 7 days</div>`
+  const expanded = heatExpanded[measure];
+  // More tokens is not money: the token map's trend is neutral, as in the app.
+  const trend = byTokens ? '' : change >= 0 ? 'up' : 'down';
+  if (!expanded) {
+    html = `<div class="hm-top"><b class="${trend}">${change >= 0 ? '↑' : '↓'} ${Math.abs(change * 100).toFixed(0)}%</b> vs previous 7 days</div>`
       + strip(lastMon - 25 * 7 * DAY_MS, '');
   } else {
     html = '';
@@ -496,15 +521,15 @@ function drawHeat(d) {
       html += strip(s0, `${MONTHS[a.getUTCMonth()]} ${a.getUTCFullYear()} to ${MONTHS[b.getUTCMonth()]} ${b.getUTCFullYear()}`);
     }
   }
-  const shown = heatExpanded ? d.days : d.all.slice(-182);
-  const total = shown.reduce((s, x) => s + x.combined.cost, 0);
-  const active = shown.filter((x) => x.combined.cost > 0).length;
-  html += `<div class="hm-foot"><span>${usd(total)} across ${active} active days ${heatExpanded ? `since ${fmtDay(d.days[0].date)}` : 'in the last 6 months'}</span>
-    <button type="button" class="mini-btn" id="hm-toggle" aria-expanded="${heatExpanded}">${heatExpanded ? 'Back to 6 months' : 'Expand'}</button>
+  const shown = expanded ? d.days : d.all.slice(-182);
+  const total = shown.reduce((s, x) => s + value(x), 0);
+  const active = shown.filter((x) => value(x) > 0).length;
+  html += `<div class="hm-foot"><span>${fmt(total)} across ${active} active days ${expanded ? `since ${fmtDay(d.days[0].date)}` : 'in the last 6 months'}</span>
+    <button type="button" class="mini-btn" aria-expanded="${expanded}">${expanded ? 'Back to 6 months' : 'Expand'}</button>
     <span class="hm-scale">Less ${ramp.map((c) => `<i style="background:${c}"></i>`).join('')} More</span></div>`;
-  const el = document.getElementById('v-heat');
+  const el = document.getElementById(byTokens ? 'v-heat-tokens' : 'v-heat');
   el.innerHTML = html;
-  el.querySelector('#hm-toggle').addEventListener('click', () => { heatExpanded = !heatExpanded; drawHeat(d); });
+  el.querySelector('.mini-btn').addEventListener('click', () => { heatExpanded[measure] = !expanded; drawHeat(d, measure); });
 }
 
 let projRange = '30';
@@ -543,7 +568,7 @@ function drawProjects(d) {
         .sort((a, b) => b[1] - a[1]).map(([se, v]) => tipRow(se.color, se.name, usd(v))).join('') || 'No usage')}
     </svg>`;
   document.getElementById('v-proj-legend').innerHTML = series.map((se) =>
-    `<span><i style="background:${se.color}"></i>${se.name === 'Others' ? '' : `<span class="logo">${initials(se.name)}</span>`}${esc(se.name)}</span>`).join('');
+    `<span><i style="background:${se.color}"></i>${se.name === 'Others' ? '' : logo(se.name)}${esc(se.name)}</span>`).join('');
 }
 
 let stackMode = 'tokens';
@@ -595,28 +620,33 @@ function arc(cx, cy, r0, r1, a0, a1) {
   return `M${x0},${y0}A${r1},${r1} 0 ${large} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${large} 0 ${x3},${y3}Z`;
 }
 
-function drawDonut(d) {
-  const total = d.combined.cost;
+/** Share of spend or Share of tokens: each ranks the projects by its own measure. */
+function drawDonut(d, measure = 'spend') {
+  const byTokens = measure === 'tokens';
+  const val = (p) => (byTokens ? p.tokens : p.cost);
+  const fmt = byTokens ? tokens : usd;
+  const total = byTokens ? totalTokens(d.combined) : d.combined.cost;
+  const ranked = [...d.projects].sort((a, b) => val(b) - val(a));
   // Only the top nine get a slice; at exactly ten, all ten would.
-  const max = d.projects.length === 10 ? 10 : 9;
-  const slices = d.projects.slice(0, max).map((p) => ({ name: p.name, cost: p.cost, color: p.color, logo: true }));
-  const rest = d.projects.slice(max);
-  if (rest.length) slices.push({ name: 'Others', cost: rest.reduce((s, p) => s + p.cost, 0), color: isLight() ? '#8C909B' : '#5D5D68', n: rest.length });
+  const max = ranked.length === 10 ? 10 : 9;
+  const slices = ranked.slice(0, max).map((p) => ({ name: p.name, cost: val(p), color: p.color, logo: true }));
+  const rest = ranked.slice(max);
+  if (rest.length) slices.push({ name: 'Others', cost: rest.reduce((s, p) => s + val(p), 0), color: isLight() ? '#8C909B' : '#5D5D68', n: rest.length });
   let a = 0;
   const gap = 0.012;
   const paths = slices.map((s, i) => {
     const sweep = (s.cost / total) * Math.PI * 2;
     const path = arc(130, 130, 82, 124, a + gap, a + sweep - gap);
     a += sweep;
-    const tip = `<b>${esc(s.name)}</b>${s.n ? `${s.n} projects<br>` : ''}${usd(s.cost)} · ${pct(s.cost / total)}`;
+    const tip = `<b>${esc(s.name)}</b>${s.n ? `${s.n} projects<br>` : ''}${fmt(s.cost)} · ${pct(s.cost / total)}`;
     return `<path d="${path}" fill="${s.color}" data-i="${i}" data-tip="${esc(tip)}" class="fade"/>`;
   }).join('');
   const legend = slices.map((s, i) => `<div class="drow" data-i="${i}"><i style="background:${s.color}"></i>
-      ${s.logo ? `<span class="logo">${initials(s.name)}</span>` : '<span></span>'}<span class="n">${esc(s.name)}${s.n ? ` <small style="color:var(--text-faint)">${s.n} projects</small>` : ''}</span>
-      <span class="c">${usd(s.cost)}</span><span class="p">${pct(s.cost / total)}</span></div>`).join('');
-  const el = document.getElementById('v-donut');
-  el.innerHTML = `<div class="donut"><svg viewBox="0 0 260 260" role="img" aria-label="Share of spend by project">${paths}</svg>
-      <div class="donut-hole"><b>${usd(total)}</b><span>across ${d.projects.length} projects</span></div></div>
+      ${s.logo ? logo(s.name) : '<span></span>'}<span class="n">${esc(s.name)}${s.n ? ` <small style="color:var(--text-faint)">${s.n} projects</small>` : ''}</span>
+      <span class="c">${fmt(s.cost)}</span><span class="p">${pct(s.cost / total)}</span></div>`).join('');
+  const el = document.getElementById(byTokens ? 'v-donut-tokens' : 'v-donut');
+  el.innerHTML = `<div class="donut"><svg viewBox="0 0 260 260" role="img" aria-label="Share of ${measure} by project">${paths}</svg>
+      <div class="donut-hole"><b>${fmt(total)}</b><span>across ${d.projects.length} projects</span></div></div>
     <div class="dlegend">${legend}</div>`;
   // Hovering a slice or a row fades every other one, in the ring and the legend together.
   const setActive = (i) => {
@@ -637,7 +667,7 @@ function drawProjectCards(d) {
     }).join('');
     const unmerge = i === 0 ? `<div>↶ Unmerge ${esc(p.name)} (old)</div>` : '';
     return `<div class="pcard">
-      <div class="pc-top"><span class="logo logo-lg">${initials(p.name)}</span>
+      <div class="pc-top">${logo(p.name, 'logo logo-lg')}
         <div><div class="pc-name">${esc(p.name)}</div><div class="pc-path">C:\\Users\\you\\Projects\\${esc(p.name)}</div></div>
         <div class="pc-cost"><b>${usd(p.cost)}</b><span>${pct(p.cost / total)} of total</span></div></div>
       <div class="pc-bar">${bar}</div>
@@ -863,8 +893,8 @@ function drawTray() {
 
 function drawAll() {
   const d = DATA[agent];
-  drawHead(d); drawSpend(d); drawCost(d); drawCards(d); drawHeat(d); drawProjects(d);
-  drawStack(d); drawDonut(d); drawProjectCards(d); drawTokens(d); drawPrices(d); drawDaily(d); drawTray();
+  drawHead(d); drawSpend(d); drawCost(d); drawCards(d); drawHeat(d); drawHeat(d, 'tokens'); drawProjects(d);
+  drawStack(d); drawDonut(d); drawDonut(d, 'tokens'); drawProjectCards(d); drawTokens(d); drawPrices(d); drawDaily(d); drawTray();
 }
 
 /* ------------------------------------------------------------------ wiring */

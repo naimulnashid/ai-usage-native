@@ -63,6 +63,12 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
       </article>
 
       <article class="viz">
+        <header><h3>Daily token activity</h3><span class="where">Overview · Project page · Full history</span></header>
+        <p>The same 26 weeks in tokens. Rates fall, so spend understates later work.</p>
+        <div class="chart" id="v-heat-tokens"></div>
+      </article>
+
+      <article class="viz">
         <header>
           <h3>Daily spend by project</h3><span class="where">Overview</span>
           <div class="seg seg-sm" id="proj-range" role="radiogroup" aria-label="Range">
@@ -93,6 +99,12 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
         <header><h3>Share of spend</h3><span class="where">Projects</span></header>
         <p>Hover a slice. A slice or legend row opens its project.</p>
         <div class="donut-wrap" id="v-donut"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Share of tokens</h3><span class="where">Projects</span></header>
+        <p>Its own ranking: cached prompts are most tokens, at a tenth of the price.</p>
+        <div class="donut-wrap" id="v-donut-tokens"></div>
       </article>
 
       <article class="viz">
