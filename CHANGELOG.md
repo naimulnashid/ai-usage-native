@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.18.1 - 2026-12-15
+
+- **Cost by model leaves out the crumbs.** A model under 0.1% of an agent's
+  spend no longer gets a bar, on the overview or a project's page; Token
+  detail by model still lists it. No total changes.
+
 ## 0.18.0 - 2026-12-15
 
 - **Daily token activity.** A second heat map under Daily activity, on the

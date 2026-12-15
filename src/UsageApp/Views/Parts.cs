@@ -322,6 +322,9 @@ public static class Parts
     /// </summary>
     public const double SpendTrendFactor = 3.5;
 
+    /// <summary>The smallest share of the priced spend that Cost by model draws (0.1%).</summary>
+    public const double CostChartMinShare = 0.001;
+
     /// <summary>
     /// Daily combined spend: Onyx's trend line over every day from the first
     /// to the last, idle days at zero, the days well above trend dotted and
@@ -350,11 +353,15 @@ public static class Parts
     /// <summary>
     /// Cost by model: Onyx's ranking, each model in its own shade, dearest
     /// first. An unpriced model has no cost to rank; the Model prices table
-    /// and the notice above flag it.
+    /// and the notice above flag it. A model under <see cref="CostChartMinShare"/>
+    /// of the priced spend is left out (owner's request, 2026-12-15): its bar is
+    /// a hairline, and the Token detail table below still lists it.
     /// </summary>
     public static UIElement CostChart(IReadOnlyDictionary<string, UsageCell> perModel)
     {
-        var bars = perModel.Where(kv => !kv.Value.Unpriced && kv.Value.CostUsd > 0)
+        var priced = perModel.Where(kv => !kv.Value.Unpriced && kv.Value.CostUsd > 0).ToList();
+        var total = priced.Sum(kv => kv.Value.CostUsd);
+        var bars = priced.Where(kv => kv.Value.CostUsd >= total * CostChartMinShare)
             .Select(kv => new RankBar(kv.Key, Format.Model(kv.Key), kv.Value.CostUsd, AgentTheme.ModelHex(kv.Key)))
             .ToList();
         if (bars.Count == 0) return Ui.Text("No model usage found.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
