@@ -17,8 +17,8 @@ using Windows.Storage;
 namespace UsageApp.Views;
 
 /// <summary>
-/// The projects ranked by spend, under a share-of-spend donut that answers the
-/// one question a list cannot: is this one project or twelve?
+/// The projects ranked by spend, under share-of-spend and share-of-tokens
+/// donuts that answer the one question a list cannot: is this one project or twelve?
 /// </summary>
 public sealed class ProjectsPage(PageContext ctx) : IPage
 {
@@ -49,9 +49,22 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
 
         var colors = ctx.Colors.For(meta.Id, report.Projects);
         var maxSlices = report.Settings.ProjectDonutSlices;
-        var donutPanel = Ui.Panel("Share of spend", null, null, ShareChart(report.Projects, total, hidden, colors, maxSlices));
-        Ui.Rise(donutPanel);
-        page.Children.Add(donutPanel);
+        // Spend and tokens side by side (owner's request, 2026-12-15): cache
+        // reads are most of the tokens at a tenth of the price, so the two
+        // rank projects differently. Same colours, so a project is found in both.
+        var spendPanel = Ui.Panel("Share of spend", null, null,
+            ShareChart(report.Projects, p => p.Combined.CostUsd, total, v => Format.Usd(v), hidden, colors, maxSlices));
+        var tokenPanel = Ui.Panel("Share of tokens", null, null,
+            ShareChart(report.Projects, p => p.Combined.TotalTokens, report.Global.Combined.TotalTokens, Format.Tokens, hidden, colors, maxSlices));
+        // The column gap is the gap between stacked panels, as in By day of week / By time of day.
+        var donuts = new Grid { ColumnSpacing = 22 };
+        donuts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        donuts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        donuts.Children.Add(spendPanel);
+        Grid.SetColumn(tokenPanel, 1);
+        donuts.Children.Add(tokenPanel);
+        Ui.Rise(donuts);
+        page.Children.Add(donuts);
 
         // Hidden projects leave the LIST only; every total still counts them.
         var hiddenCount = report.Projects.Count(p => hidden.Contains(p.Id));
@@ -96,9 +109,12 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
     /// <param name="maxSlices">Named slices before the rest become Others
     /// (<c>projectDonutSlices</c> in settings.json); past about nine the ring is
     /// slivers, which is why that is the default.</param>
-    private UIElement ShareChart(List<ProjectSummary> projects, double total, IReadOnlySet<string> hiddenIds, Dictionary<string, (string Hex, ProjectColorSource Source)> colors, int maxSlices)
+    /// <param name="value">What a slice measures: spend or tokens. The ranking,
+    /// and so which projects get a slice of their own, follows it.</param>
+    private UIElement ShareChart(List<ProjectSummary> projects, Func<ProjectSummary, double> value, double total, Func<double, string> format,
+        IReadOnlySet<string> hiddenIds, Dictionary<string, (string Hex, ProjectColorSource Source)> colors, int maxSlices)
     {
-        var ranked = projects.Where(p => p.Combined.CostUsd > 0).OrderByDescending(p => p.Combined.CostUsd).ToList();
+        var ranked = projects.Where(p => value(p) > 0).OrderByDescending(value).ToList();
         if (ranked.Count == 0 || total <= 0) return new Border();
 
         var listed = ranked.Where(p => !hiddenIds.Contains(p.Id)).ToList();
@@ -113,18 +129,19 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         // Onyx's donut, fed the app's own slices: a hidden project still counts
         // in the total, so it always folds into the remainder (Onyx: ui, "Hide,
         // do not delete"), which Donut.Slices has no notion of.
-        var slices = shown.Select(p => new DonutSlice(p.Id, p.Name, p.Combined.CostUsd, colors[p.Id].Hex, Charts.ShareOf(p.Combined.CostUsd, total), false, 1, true)).ToList();
+        var slices = shown.Select(p => new DonutSlice(p.Id, p.Name, value(p), colors[p.Id].Hex, Charts.ShareOf(value(p), total), false, 1, true)).ToList();
         if (rest.Count > 0)
         {
-            var cost = rest.Sum(p => p.Combined.CostUsd);
-            slices.Add(new DonutSlice(Donut.OthersId, hidden.Count == rest.Count ? "Hidden" : "Others", cost, "", Charts.ShareOf(cost, total), true, rest.Count, false));
+            var sum = rest.Sum(value);
+            slices.Add(new DonutSlice(Donut.OthersId, hidden.Count == rest.Count ? "Hidden" : "Others", sum, "", Charts.ShareOf(sum, total), true, rest.Count, false));
         }
 
-        var donut = new DonutChart(slices, Format.Usd(total), $"across {ranked.Count} {(ranked.Count == 1 ? "project" : "projects")}", v => Format.Usd(v),
-            slice => ctx.Navigate(new Route(PageKind.Project, slice.Id)), size: 260);
+        var donut = new DonutChart(slices, format(total), $"across {ranked.Count} {(ranked.Count == 1 ? "project" : "projects")}", format,
+            slice => ctx.Navigate(new Route(PageKind.Project, slice.Id)), size: 240);
+        donut.HorizontalAlignment = HorizontalAlignment.Center;
 
-        // The legend: multi-column, filled top to bottom, so the left column is
-        // the top of the ranking in order - the same order as the list below.
+        // The legend: one column under the ring, in ranking order. At half the
+        // page's width, a column beside the ring left names about 120px.
         var rows = new List<Grid>();
         foreach (var slice in slices)
         {
@@ -133,7 +150,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
             row.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(170) };
             row.Children.Add(Ui.Swatch(OnyxTheme.Parse(slice.Color) ?? OnyxTheme.SeriesOtherColor, 10));
             // A monogram here would draw "O" and read as a project called Others.
@@ -147,10 +164,10 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             Ui.SetTip(name, slice.Name);
             Grid.SetColumn(name, 2);
             row.Children.Add(name);
-            var cost = Ui.Text(Format.Usd(slice.Value), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true);
-            cost.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(cost, 3);
-            row.Children.Add(cost);
+            var amount = Ui.Text(format(slice.Value), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true);
+            amount.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(amount, 3);
+            row.Children.Add(amount);
             var share = Ui.Text($"{slice.Share:0.0}%", TextStyle.Small, 620, numeric: true);
             share.HorizontalAlignment = HorizontalAlignment.Right;
             share.VerticalAlignment = VerticalAlignment.Center;
@@ -171,34 +188,17 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
                 {
                     if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space) ctx.Navigate(new Route(PageKind.Project, id));
                 };
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"Open {slice.Name}, {Format.Usd(slice.Value)}, {slice.Share:0.0}%");
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"Open {slice.Name}, {format(slice.Value)}, {slice.Share:0.0}%");
             }
             rows.Add(row);
         }
         donut.Hovered += i => Dim(rows, i < 0 ? null : slices[i].Id);
 
-        // Column-major: fill the left column first.
-        var columns = rows.Count > 5 ? 2 : 1;
-        var perColumn = (int)Math.Ceiling(rows.Count / (double)columns);
-        var left = new StackPanel();
-        var right = new StackPanel();
-        for (var i = 0; i < rows.Count; i++) (i < perColumn ? left : right).Children.Add(rows[i]);
-        var legendGrid = new Grid { ColumnSpacing = 26, VerticalAlignment = VerticalAlignment.Center };
-        legendGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        if (right.Children.Count > 0) legendGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        legendGrid.Children.Add(left);
-        if (right.Children.Count > 0)
-        {
-            Grid.SetColumn(right, 1);
-            legendGrid.Children.Add(right);
-        }
-
-        var layout = new Grid { ColumnSpacing = 30 };
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var layout = new StackPanel { Spacing = 20 };
         layout.Children.Add(donut);
-        Grid.SetColumn(legendGrid, 1);
-        layout.Children.Add(legendGrid);
+        var legend = new StackPanel();
+        foreach (var row in rows) legend.Children.Add(row);
+        layout.Children.Add(legend);
         return layout;
     }
 

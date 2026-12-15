@@ -11,7 +11,7 @@ public enum ProjectColorSource
 
 /// <summary>
 /// A colour per project, for the charts split by project: the share-of-spend
-/// donut and Daily spend by project.
+/// and share-of-tokens donuts and Daily spend by project.
 /// </summary>
 /// <remarks>
 /// <para>Models have a colour that MEANS something (darker is dearer); a

@@ -23,13 +23,15 @@ the machine.
 <details>
 <summary><b>The projects page, Codex, Antigravity and All agents</b></summary>
 
-Projects open with a share-of-spend ring, because a ranked list looks the same
-whether the top project is 60% of your spend or 15%. Each project is drawn in
+Projects open with rings of the share of spend and of tokens, because a ranked
+list looks the same whether the top project is 60% of your spend or 15%. The two
+rank projects differently: cached prompts are most of the tokens at a tenth of
+the price. Each project is drawn in
 its own colour - its logo's, or one you pick - and a slice opens it.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/projects-claude-light.webp">
-  <img src="docs/screenshots/projects-claude.webp" alt="The projects page: a share-of-spend donut in per-project colours above the ranked list of projects, each with its share bar by model and its options menu">
+  <img src="docs/screenshots/projects-claude.webp" alt="The projects page: share-of-spend and share-of-tokens donuts in per-project colours above the ranked list of projects, each with its share bar by model and its options menu">
 </picture>
 
 Codex gets its own accent. Its figure is what its tokens would cost through the
@@ -91,7 +93,7 @@ The images follow GitHub's theme: dark or light, as the app draws them.
   of the numbers, so past days do not vanish from the totals.
 - **Charts**: daily spend with unusual days marked, cost by model, six-month
   heat maps of spend and of tokens, runtime by day of week and by time of day, daily spend by project, daily tokens and
-  spend stacked by model, and a share-of-spend ring on the Projects page.
+  spend stacked by model, and rings of the share of spend and of tokens on the Projects page.
 - **Projects**: rename, merge, hide, a logo and a colour for each, and a page
   per project with its own charts and a day-by-model table.
 - **Model prices**: set a price, a display name and a colour for any model,
@@ -204,7 +206,7 @@ the `config\` files are yours to edit:
 
 | File | What |
 |---|---|
-| `config\settings.json` | `localUtcOffsetHours`, `weekStartsOn` (`monday`/`sunday`/`saturday`), `maxIdleGapMinutes`, `projectDonutSlices` (projects named in the Projects page's donut and legend before Others; default 9) |
+| `config\settings.json` | `localUtcOffsetHours`, `weekStartsOn` (`monday`/`sunday`/`saturday`), `maxIdleGapMinutes`, `projectDonutSlices` (projects named in each of the Projects page's donuts and legends before Others; default 9) |
 | `config\projects.json`, `config\codex-projects.json`, `config\antigravity-projects.json` | `merge` a renamed folder's history into its new name; `displayNames` |
 | `config\pricing.json`, `config\codex-pricing.json`, `config\antigravity-pricing.json` | a rate card that replaces the built-in one |
 | `model-settings.json`, `codex-model-settings.json`, `antigravity-model-settings.json` | prices, colours and names set in the Model prices table, and its row order |
@@ -262,7 +264,7 @@ Antigravity reads no such variable, so the app has its own:
   sessions and history join the chosen project under that project's name; no
   total changes. **Unmerge**, in the merged project's menu, separates them
   again, except for days whose transcripts are already gone.
-- **Project colours**: the charts split by project (the Projects page's donut
+- **Project colours**: the charts split by project (the Projects page's donuts
   and the overview's Daily spend by project) draw each project in its own
   colour - the one you pick with **Change colour…** in its ⋯ menu (a colour
   picker with a hex field), else its logo's dominant colour with the logo's
