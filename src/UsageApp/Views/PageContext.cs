@@ -11,7 +11,8 @@ public enum PageKind
     Activity,
 }
 
-public sealed record Route(PageKind Kind, string? ProjectId = null);
+/// <param name="Tokens">On the Activity page: the heat map by tokens rather than spend.</param>
+public sealed record Route(PageKind Kind, string? ProjectId = null, bool Tokens = false);
 
 /// <summary>What every page needs from the shell.</summary>
 public sealed class PageContext

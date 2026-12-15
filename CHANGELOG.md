@@ -3,6 +3,14 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.18.0 - 2026-12-15
+
+- **Daily token activity.** A second heat map under Daily activity, on the
+  overview and on each project's page, counts tokens instead of spend. Rates
+  keep falling, so the spend heat map makes later days look quieter than they
+  were; this one shows how much was actually done. Its Expand opens the full
+  history in tokens. No total changes.
+
 ## 0.17.2 - 2026-12-14
 
 - **Antigravity: one band per Gemini model.** Antigravity began logging

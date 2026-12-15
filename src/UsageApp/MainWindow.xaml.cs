@@ -709,7 +709,7 @@ public sealed partial class MainWindow : Window
         {
             PageKind.Projects => new ProjectsPage(_ctx),
             PageKind.Project => new ProjectDetailPage(_ctx, _route.ProjectId ?? ""),
-            PageKind.Activity => new ActivityPage(_ctx, _route.ProjectId),
+            PageKind.Activity => new ActivityPage(_ctx, _route.ProjectId, _route.Tokens),
             _ => new OverviewPage(_ctx),
         };
         try
@@ -778,7 +778,7 @@ public sealed partial class MainWindow : Window
         var kind = Enum.TryParse<PageKind>(parts[1], true, out var k) ? k : PageKind.Overview;
         var project = kind == PageKind.Project && parts.Length > 2 ? parts[2] : null;
         var scroll = double.TryParse(parts[^1], out var s) ? s : 0;
-        Navigate(new Route(kind, project));
+        Navigate(new Route(kind, project, Tokens: parts.Contains("tokens")));
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             _scroller.UpdateLayout();

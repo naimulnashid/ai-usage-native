@@ -113,7 +113,7 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
             page.Children.Add(Ui.SectionTitle("Activity"));
             page.Children.Add(ScoreCards.Build(meta, activity, combined, showWhen: false));
         }
-        page.Children.Add(OverviewPage.ActivityPanel(ctx, report, daily, project.Id));
+        foreach (var heat in OverviewPage.ActivityPanels(ctx, report, daily, project.Id)) page.Children.Add(heat);
 
         var today = DayRanges.Today(report);
         page.Children.Add(Parts.RhythmPanels(daily, today, report.Coverage?.EarliestDate, report.Settings.WeekStartsOn, DayRange.All));

@@ -12,7 +12,7 @@ namespace UsageApp.Views;
 /// the cells smaller. For the agent (from the overview) or, with a project id,
 /// for one project (from its page) - the same page at two scopes.
 /// </summary>
-public sealed class ActivityPage(PageContext ctx, string? projectId = null) : IPage
+public sealed class ActivityPage(PageContext ctx, string? projectId = null, bool tokens = false) : IPage
 {
     public Route Back { get; } = projectId is null ? new(PageKind.Overview) : new(PageKind.Project, projectId);
 
@@ -44,8 +44,9 @@ public sealed class ActivityPage(PageContext ctx, string? projectId = null) : IP
         var from = HeatmapFigure.EarliestActiveDate(daily);
         UIElement body = from is null
             ? Ui.Text("No dated activity found.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush)
-            : HeatmapFigure.Expanded(report, daily, $"since {Format.DateStamp(from)}");
-        var panel = Ui.Panel(project is null ? "Daily activity" : $"Daily activity · {project.Name}", null, null, body, titleIsPage: true);
+            : HeatmapFigure.Expanded(report, daily, $"since {Format.DateStamp(from)}", tokens);
+        var title = OverviewPage.ActivityTitle(tokens);
+        var panel = Ui.Panel(project is null ? title : $"{title} · {project.Name}", null, null, body, titleIsPage: true);
         panel.Margin = new Thickness(0, 16, 0, 22);
         page.Children.Add(panel);
         return Placeholder.Real(data.Report) is null ? Skeleton.Apply(page) : page;

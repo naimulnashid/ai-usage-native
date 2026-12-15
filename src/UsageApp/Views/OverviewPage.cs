@@ -95,7 +95,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // ---- Activity: the cards, the heat map, then the daily charts ----------
         page.Children.Add(Ui.SectionTitle("Activity"));
         page.Children.Add(ScoreCards.Build(meta, report.Activity, global.Combined));
-        page.Children.Add(ActivityPanel(ctx, report, daily, projectId: null));
+        foreach (var heat in ActivityPanels(ctx, report, daily, projectId: null)) page.Children.Add(heat);
 
         var today = DayRanges.Today(report);
         page.Children.Add(Parts.RhythmPanels(daily, today, report.Coverage?.EarliestDate, report.Settings.WeekStartsOn, DayRange.Last30));
@@ -249,21 +249,24 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             null, Parts.ModelBreakdownTable(meta, perModel, combined));
 
     /// <summary>
-    /// The heat map, with the week-on-week trend and, when there is older
-    /// history, Expand - to the agent's full history, or with a project id to
-    /// that project's. Shared with a project page.
+    /// The heat map, by spend or by tokens, with the week-on-week trend and
+    /// Expand - to the agent's full history, or with a project id to that
+    /// project's. Shared with a project page.
     /// </summary>
-    internal static Border ActivityPanel(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId)
+    internal static Border ActivityPanel(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId, bool tokens = false)
     {
         // The last seven recorded days against the seven before them.
-        var recent = daily.TakeLast(7).Sum(d => d.Combined.CostUsd);
-        var previous = daily.SkipLast(7).TakeLast(7).Sum(d => d.Combined.CostUsd);
+        double Of(DailyEntry d) => tokens ? d.Combined.TotalTokens : d.Combined.CostUsd;
+        var recent = daily.TakeLast(7).Sum(Of);
+        var previous = daily.SkipLast(7).TakeLast(7).Sum(Of);
         UIElement? trend = null;
         if (daily.Count > 7 && previous > 0)
         {
             var pct = (recent - previous) / previous * 100;
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            line.Children.Add(Ui.Text($"{(pct > 0 ? "↑" : "↓")} {Math.Abs(pct):0}%", TextStyle.H2, 640, pct > 0 ? OnyxTheme.DangerBrush : OnyxTheme.SuccessBrush, numeric: true));
+            // Red is for money going out; more tokens is neither good nor bad.
+            var colour = tokens ? OnyxTheme.TextBrush : pct > 0 ? OnyxTheme.DangerBrush : OnyxTheme.SuccessBrush;
+            line.Children.Add(Ui.Text($"{(pct > 0 ? "↑" : "↓")} {Math.Abs(pct):0}%", TextStyle.H2, 640, colour, numeric: true));
             var vs = Ui.Text("vs previous 7 days", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
             vs.VerticalAlignment = VerticalAlignment.Center;
             line.Children.Add(vs);
@@ -273,8 +276,18 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // Always offered, by the owner's choice: it used to appear only once
         // some day was older than the strip, a control that came and went.
         var expand = Ui.Button("Expand", padding: new Thickness(14, 5, 14, 5));
-        expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity, projectId));
-        return Ui.Panel("Daily activity", null, trend, HeatmapFigure.Recent(report, daily, expand));
+        expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity, projectId, tokens));
+        return Ui.Panel(ActivityTitle(tokens), null, trend, HeatmapFigure.Recent(report, daily, expand, tokens));
+    }
+
+    /// <summary>The spend heat map keeps its old name; the token one says what it counts.</summary>
+    internal static string ActivityTitle(bool tokens) => tokens ? "Daily token activity" : "Daily activity";
+
+    /// <summary>The two heat maps, spend then tokens. Shared with a project page.</summary>
+    internal static IEnumerable<Border> ActivityPanels(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId)
+    {
+        yield return ActivityPanel(ctx, report, daily, projectId);
+        yield return ActivityPanel(ctx, report, daily, projectId, tokens: true);
     }
 
     public static UIElement ErrorView(UsageCore.ProviderMeta meta, string error)

@@ -17,7 +17,7 @@ the machine.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-claude-light.webp">
-  <img src="docs/screenshots/overview-claude.webp" alt="The whole Claude Code overview, top to bottom: total estimated spend, tokens and runtime; daily spend; cost by model; activity cards; the six-month heat map; runtime by day of week and by time of day; daily spend by project; daily tokens and spend by model; token detail and model prices">
+  <img src="docs/screenshots/overview-claude.webp" alt="The whole Claude Code overview, top to bottom: total estimated spend, tokens and runtime; daily spend; cost by model; activity cards; the six-month heat maps of spend and of tokens; runtime by day of week and by time of day; daily spend by project; daily tokens and spend by model; token detail and model prices">
 </picture>
 
 <details>
@@ -89,8 +89,8 @@ The images follow GitHub's theme: dark or light, as the app draws them.
 - **History that outlives the transcripts.** The agents delete old transcript
   files (Claude Code after 30 days by default); the app keeps a daily archive
   of the numbers, so past days do not vanish from the totals.
-- **Charts**: daily spend with unusual days marked, cost by model, a six-month
-  heat map, runtime by day of week and by time of day, daily spend by project, daily tokens and
+- **Charts**: daily spend with unusual days marked, cost by model, six-month
+  heat maps of spend and of tokens, runtime by day of week and by time of day, daily spend by project, daily tokens and
   spend stacked by model, and a share-of-spend ring on the Projects page.
 - **Projects**: rename, merge, hide, a logo and a colour for each, and a page
   per project with its own charts and a day-by-model table.
@@ -268,7 +268,12 @@ Antigravity reads no such variable, so the app has its own:
   picker with a hex field), else its logo's dominant colour with the logo's
   background left out, else one from a fixed palette. Click a donut slice or a
   legend row to open that project.
-- **By day of week** and **By time of day**, side by side after the heat map
+- **Daily token activity**, under Daily activity on the overview and on each
+  project's page: the same heat map counted in tokens rather than spend. Rates
+  fall over time, so a day of the same work costs less later; tokens show how
+  much was done. It counts every token the headline does, cache reads
+  included. **Expand** opens its full history.
+- **By day of week** and **By time of day**, side by side after the heat maps
   on the overview and on each project's page: the average runtime of each day
   of the week, and of each four-hour block of the day, so you can see which
   days and which hours you work most. Each averages the days in the range,
