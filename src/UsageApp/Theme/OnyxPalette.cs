@@ -4,7 +4,7 @@ using System.Drawing;
 
 namespace UsageApp.Theme
 {
-    public enum OnyxAccent { Blue, Green, Violet, Teal }
+    public enum OnyxAccent { Blue, Green, Violet, Teal, Crimson }
 
     public sealed class OnyxPalette
     {
@@ -44,6 +44,12 @@ namespace UsageApp.Theme
         public Color OnAccentTeal;
         public Color AccentTealDim;
         public Color AccentTealGlow;
+        public Color AccentCrimson;
+        public Color AccentCrimsonBright;
+        public Color AccentCrimsonFill;
+        public Color OnAccentCrimson;
+        public Color AccentCrimsonDim;
+        public Color AccentCrimsonGlow;
         public Color Accent;
         public Color AccentBright;
         public Color AccentFill;
@@ -117,6 +123,12 @@ namespace UsageApp.Theme
             OnAccentTeal = Color.FromArgb(255, 4, 33, 29),
             AccentTealDim = Color.FromArgb(41, 45, 212, 191),
             AccentTealGlow = Color.FromArgb(71, 45, 212, 191),
+            AccentCrimson = Color.FromArgb(255, 224, 86, 106),
+            AccentCrimsonBright = Color.FromArgb(255, 239, 128, 144),
+            AccentCrimsonFill = Color.FromArgb(255, 168, 50, 70),
+            OnAccentCrimson = Color.FromArgb(255, 255, 255, 255),
+            AccentCrimsonDim = Color.FromArgb(41, 224, 86, 106),
+            AccentCrimsonGlow = Color.FromArgb(71, 224, 86, 106),
             Accent = Color.FromArgb(255, 47, 128, 237),
             AccentBright = Color.FromArgb(255, 77, 151, 255),
             AccentFill = Color.FromArgb(255, 21, 112, 235),
@@ -191,6 +203,12 @@ namespace UsageApp.Theme
             OnAccentTeal = Color.FromArgb(255, 255, 255, 255),
             AccentTealDim = Color.FromArgb(26, 0, 117, 106),
             AccentTealGlow = Color.FromArgb(61, 0, 117, 106),
+            AccentCrimson = Color.FromArgb(255, 168, 50, 70),
+            AccentCrimsonBright = Color.FromArgb(255, 140, 38, 57),
+            AccentCrimsonFill = Color.FromArgb(255, 168, 50, 70),
+            OnAccentCrimson = Color.FromArgb(255, 255, 255, 255),
+            AccentCrimsonDim = Color.FromArgb(26, 168, 50, 70),
+            AccentCrimsonGlow = Color.FromArgb(61, 168, 50, 70),
             Accent = Color.FromArgb(255, 22, 100, 217),
             AccentBright = Color.FromArgb(255, 15, 91, 196),
             AccentFill = Color.FromArgb(255, 22, 100, 217),
@@ -269,6 +287,14 @@ namespace UsageApp.Theme
                     p.OnAccent = OnAccentTeal;
                     p.AccentDim = AccentTealDim;
                     p.AccentGlow = AccentTealGlow;
+                    break;
+                case OnyxAccent.Crimson:
+                    p.Accent = AccentCrimson;
+                    p.AccentBright = AccentCrimsonBright;
+                    p.AccentFill = AccentCrimsonFill;
+                    p.OnAccent = OnAccentCrimson;
+                    p.AccentDim = AccentCrimsonDim;
+                    p.AccentGlow = AccentCrimsonGlow;
                     break;
             }
             p.FocusRing = p.Accent;

@@ -273,7 +273,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // some day was older than the strip, a control that came and went.
         var expand = Ui.Button("Expand", padding: new Thickness(14, 5, 14, 5));
         expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity, projectId, tokens));
-        return Ui.Panel(ActivityTitle(tokens), null, Parts.Aside(trend, measure), HeatmapFigure.Recent(report, daily, expand, tokens));
+        return Ui.Panel(ActivityTitle(tokens), null, OnyxSwitch.Aside(trend, measure), HeatmapFigure.Recent(report, daily, expand, tokens));
     }
 
     /// <summary>The spend heat map keeps its old name; the token one says what it counts.</summary>
@@ -287,7 +287,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     internal static Border ActivityCard(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId)
     {
         var tokens = false;
-        return Parts.Redrawable(redraw => ActivityPanel(ctx, report, daily, projectId, tokens, Parts.MeasureSwitch(tokens, t =>
+        return OnyxRedrawable.Of((redraw, _) => ActivityPanel(ctx, report, daily, projectId, tokens, Parts.MeasureSwitch(tokens, t =>
         {
             tokens = t;
             redraw();
