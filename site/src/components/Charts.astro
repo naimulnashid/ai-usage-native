@@ -57,15 +57,28 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
       </article>
 
       <article class="viz">
-        <header><h3>Daily activity</h3><span class="where">Overview · Project page · Full history</span></header>
-        <p>26 weeks of spend; <b>Expand</b> shows every day.</p>
+        <header>
+          <h3 id="heat-title">Daily activity</h3><span class="where">Overview · Project page · Full history</span>
+          <div class="seg seg-sm" id="heat-mode" role="radiogroup" aria-label="Measure">
+            <button role="radio" aria-checked="true" data-mode="spend">Cost</button>
+            <button role="radio" aria-checked="false" data-mode="tokens">Tokens</button>
+          </div>
+        </header>
+        <p>26 weeks of spend or tokens; <b>Expand</b> shows every day. Rates fall, so spend understates later work.</p>
         <div class="chart" id="v-heat"></div>
       </article>
 
       <article class="viz">
-        <header><h3>Daily token activity</h3><span class="where">Overview · Project page · Full history</span></header>
-        <p>The same 26 weeks in tokens. Rates fall, so spend understates later work.</p>
-        <div class="chart" id="v-heat-tokens"></div>
+        <header>
+          <h3 id="stack-title">Daily spend by model</h3><span class="where">Overview · Project page</span>
+          <div class="seg seg-sm" id="stack-mode" role="radiogroup" aria-label="Measure">
+            <button role="radio" aria-checked="true" data-mode="spend">Cost</button>
+            <button role="radio" aria-checked="false" data-mode="tokens">Tokens</button>
+          </div>
+        </header>
+        <p>Dearest model at the base: a dark base means premium tokens.</p>
+        <div class="chart" id="v-stack"></div>
+        <div class="model-legend" id="v-stack-legend"></div>
       </article>
 
       <article class="viz">
@@ -80,19 +93,6 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
         <p>Top eight projects, largest at the bottom; the rest are Others.</p>
         <div class="chart" id="v-proj"></div>
         <div class="legend legend-chips" id="v-proj-legend"></div>
-      </article>
-
-      <article class="viz">
-        <header>
-          <h3>Daily tokens and spend by model</h3><span class="where">Overview · Project page</span>
-          <div class="seg seg-sm" id="stack-mode" role="radiogroup" aria-label="Measure">
-            <button role="radio" aria-checked="true" data-mode="tokens">Tokens</button>
-            <button role="radio" aria-checked="false" data-mode="spend">Spend</button>
-          </div>
-        </header>
-        <p>Dearest model at the base: a dark base means premium tokens.</p>
-        <div class="chart" id="v-stack"></div>
-        <div class="model-legend" id="v-stack-legend"></div>
       </article>
 
       <article class="viz">

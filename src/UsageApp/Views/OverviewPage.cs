@@ -95,17 +95,13 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // ---- Activity: the cards, the heat map, then the daily charts ----------
         page.Children.Add(Ui.SectionTitle("Activity"));
         page.Children.Add(ScoreCards.Build(meta, report.Activity, global.Combined));
-        foreach (var heat in ActivityPanels(ctx, report, daily, projectId: null)) page.Children.Add(heat);
+        page.Children.Add(ActivityCard(ctx, report, daily, projectId: null));
 
+        // By model right after the heat map (owner, 2026-12-16).
         var today = DayRanges.Today(report);
+        page.Children.Add(Parts.ModelPanel(daily, today));
         page.Children.Add(Parts.RhythmPanels(daily, today, report.Coverage?.EarliestDate, report.Settings.WeekStartsOn, DayRange.Last30));
         page.Children.Add(ProjectPanel(report, today));
-        page.Children.Add(Parts.StackedPanel("Daily tokens by model",
-            Parts.StackedNote,
-            daily, today, spend: false));
-        page.Children.Add(Parts.StackedPanel("Daily spend by model",
-            Parts.StackedNote,
-            daily, today, spend: true));
 
         // ---- The detail tables: tokens, then the rates behind the costs --------
         page.Children.Add(TokenPanel(meta, global.PerModel, global.Combined));
@@ -253,7 +249,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     /// Expand - to the agent's full history, or with a project id to that
     /// project's. Shared with a project page.
     /// </summary>
-    internal static Border ActivityPanel(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId, bool tokens = false)
+    internal static Border ActivityPanel(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId, bool tokens, UIElement measure)
     {
         // The last seven recorded days against the seven before them.
         double Of(DailyEntry d) => tokens ? d.Combined.TotalTokens : d.Combined.CostUsd;
@@ -277,17 +273,25 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // some day was older than the strip, a control that came and went.
         var expand = Ui.Button("Expand", padding: new Thickness(14, 5, 14, 5));
         expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity, projectId, tokens));
-        return Ui.Panel(ActivityTitle(tokens), null, trend, HeatmapFigure.Recent(report, daily, expand, tokens));
+        return Ui.Panel(ActivityTitle(tokens), null, Parts.Aside(trend, measure), HeatmapFigure.Recent(report, daily, expand, tokens));
     }
 
     /// <summary>The spend heat map keeps its old name; the token one says what it counts.</summary>
     internal static string ActivityTitle(bool tokens) => tokens ? "Daily token activity" : "Daily activity";
 
-    /// <summary>The two heat maps, spend then tokens. Shared with a project page.</summary>
-    internal static IEnumerable<Border> ActivityPanels(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId)
+    /// <summary>
+    /// The heat map with a Cost | Tokens switch (rulebook: components; two
+    /// cards until 0.20.0). Cost is the default and not remembered; Expand
+    /// opens the full history in the measure shown. Shared with a project page.
+    /// </summary>
+    internal static Border ActivityCard(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId)
     {
-        yield return ActivityPanel(ctx, report, daily, projectId);
-        yield return ActivityPanel(ctx, report, daily, projectId, tokens: true);
+        var tokens = false;
+        return Parts.Redrawable(redraw => ActivityPanel(ctx, report, daily, projectId, tokens, Parts.MeasureSwitch(tokens, t =>
+        {
+            tokens = t;
+            redraw();
+        }, "daily activity")));
     }
 
     public static UIElement ErrorView(UsageCore.ProviderMeta meta, string error)

@@ -469,6 +469,8 @@ function drawCards(d) {
 }
 
 const heatExpanded = { spend: false, tokens: false };
+/** Cost | Tokens on the heat map, as in the app: cost first, not remembered. */
+let heatMode = 'spend';
 /** Daily activity (spend) or Daily token activity: the same strip, counting a different thing. */
 function drawHeat(d, measure = 'spend') {
   const byTokens = measure === 'tokens';
@@ -527,7 +529,8 @@ function drawHeat(d, measure = 'spend') {
   html += `<div class="hm-foot"><span>${fmt(total)} across ${active} active days ${expanded ? `since ${fmtDay(d.days[0].date)}` : 'in the last 6 months'}</span>
     <button type="button" class="mini-btn" aria-expanded="${expanded}">${expanded ? 'Back to 6 months' : 'Expand'}</button>
     <span class="hm-scale">Less ${ramp.map((c) => `<i style="background:${c}"></i>`).join('')} More</span></div>`;
-  const el = document.getElementById(byTokens ? 'v-heat-tokens' : 'v-heat');
+  document.getElementById('heat-title').textContent = byTokens ? 'Daily token activity' : 'Daily activity';
+  const el = document.getElementById('v-heat');
   el.innerHTML = html;
   el.querySelector('.mini-btn').addEventListener('click', () => { heatExpanded[measure] = !expanded; drawHeat(d, measure); });
 }
@@ -571,11 +574,12 @@ function drawProjects(d) {
     `<span><i style="background:${se.color}"></i>${se.name === 'Others' ? '' : logo(se.name)}${esc(se.name)}</span>`).join('');
 }
 
-let stackMode = 'tokens';
+let stackMode = 'spend';
 function drawStack(d) {
   const W = 1000, H = 280, L = 56, R = 10, T = 10, B = 26;
   const days = d.days.slice(-30);
   const spend = stackMode === 'spend';
+  document.getElementById('stack-title').textContent = spend ? 'Daily spend by model' : 'Daily tokens by model';
   const val = (c) => (spend ? c.cost : totalTokens(c));
   const fmt = spend ? (v) => '$' + v.toFixed(v % 1 ? 1 : 0) : tokens;
   const totals = days.map((x) => val(x.combined));
@@ -893,7 +897,7 @@ function drawTray() {
 
 function drawAll() {
   const d = DATA[agent];
-  drawHead(d); drawSpend(d); drawCost(d); drawCards(d); drawHeat(d); drawHeat(d, 'tokens'); drawProjects(d);
+  drawHead(d); drawSpend(d); drawCost(d); drawCards(d); drawHeat(d, heatMode); drawProjects(d);
   drawStack(d); drawDonut(d); drawDonut(d, 'tokens'); drawProjectCards(d); drawTokens(d); drawPrices(d); drawDaily(d); drawTray();
 }
 
@@ -936,6 +940,8 @@ if (asked && asked !== 'claude' && AGENTS[asked]) pickAgent(agentSeg.querySelect
 
 const range = document.getElementById('proj-range');
 range.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { projRange = b.dataset.range; pickRadio(range, b); drawProjects(DATA[agent]); }));
+const heatSeg = document.getElementById('heat-mode');
+heatSeg.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { heatMode = b.dataset.mode; pickRadio(heatSeg, b); drawHeat(DATA[agent], heatMode); }));
 const mode = document.getElementById('stack-mode');
 mode.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { stackMode = b.dataset.mode; pickRadio(mode, b); drawStack(DATA[agent]); }));
 

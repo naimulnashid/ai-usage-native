@@ -113,16 +113,11 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
             page.Children.Add(Ui.SectionTitle("Activity"));
             page.Children.Add(ScoreCards.Build(meta, activity, combined, showWhen: false));
         }
-        foreach (var heat in OverviewPage.ActivityPanels(ctx, report, daily, project.Id)) page.Children.Add(heat);
+        page.Children.Add(OverviewPage.ActivityCard(ctx, report, daily, project.Id));
 
         var today = DayRanges.Today(report);
+        page.Children.Add(Parts.ModelPanel(daily, today, DayRange.All));
         page.Children.Add(Parts.RhythmPanels(daily, today, report.Coverage?.EarliestDate, report.Settings.WeekStartsOn, DayRange.All));
-        page.Children.Add(Parts.StackedPanel("Daily tokens by model",
-            Parts.StackedNote,
-            daily, today, spend: false, initial: DayRange.All));
-        page.Children.Add(Parts.StackedPanel("Daily spend by model",
-            Parts.StackedNote,
-            daily, today, spend: true, initial: DayRange.All));
         page.Children.Add(OverviewPage.TokenPanel(meta, project.PerModel, combined));
 
         // ---- This project's own table ------------------------------------------------

@@ -1,5 +1,8 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using UsageApp.Charting;
 using UsageApp.Controls;
 using UsageApp.Theme;
@@ -434,17 +437,158 @@ public static class Parts
         return row;
     }
 
-    /// <summary>A panel whose body swaps when its range picker changes.</summary>
+    /// <summary>The by-model chart's title for each measure.</summary>
+    public static string ModelTitle(bool tokens) => tokens ? "Daily tokens by model" : "Daily spend by model";
+
+    /// <summary>
+    /// Daily spend or tokens by model: one card with a Cost | Tokens switch
+    /// (rulebook: components; two cards until 0.20.0), right after the heat
+    /// map. Cost is the default and the choice is not remembered. The range
+    /// carries over a switch; the switch redraws this card alone.
+    /// </summary>
     /// <param name="initial">The range it opens on: 30 days on the overview, every day on a project page.</param>
-    public static Border StackedPanel(string title, string subtitle, IReadOnlyList<DailyEntry> daily, string today, bool spend, DayRange initial = DayRange.Last30)
+    public static Border ModelPanel(IReadOnlyList<DailyEntry> daily, string today, DayRange initial = DayRange.Last30)
     {
-        var body = new ContentControl
+        var tokens = false;
+        var range = initial;
+        return Redrawable(redraw =>
         {
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = StackedWithLegend(daily, initial, today, spend, animate: true),
-        };
-        var picker = RangePicker.Create($"Days shown in {title}", range => body.Content = StackedWithLegend(daily, range, today, spend, animate: true), initial);
-        return Ui.Panel(title, subtitle, picker, body);
+            var title = ModelTitle(tokens);
+            var body = new ContentControl
+            {
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = StackedWithLegend(daily, range, today, spend: !tokens, animate: true),
+            };
+            var picker = RangePicker.Create($"Days shown in {title}", r =>
+            {
+                range = r;
+                body.Content = StackedWithLegend(daily, r, today, spend: !tokens, animate: true);
+            }, range);
+            return Ui.Panel(title, StackedNote, Aside(MeasureSwitch(tokens, t =>
+            {
+                tokens = t;
+                redraw();
+            }, "daily use by model"), picker), body);
+        });
+    }
+
+    /* ------------------------------------------------------------ Switches */
+
+    /// <summary>
+    /// A joined switch, as Screen Time draws it: one pill outline holding the
+    /// options, a 1px rule between them; the active one the accent, semibold,
+    /// with no fill, the others dim text that brightens on hover.
+    /// </summary>
+    public static Border Switch(IReadOnlyList<(string Key, string Label, string Glyph, string Name)> options, string current, Action<string> changed)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        for (var i = 0; i < options.Count; i++)
+        {
+            var (key, label, glyph, name) = options[i];
+            if (i > 0)
+                row.Children.Add(new Border { Width = 1, Height = 18, Background = OnyxTheme.BorderBrush, VerticalAlignment = VerticalAlignment.Center });
+            var active = current == key;
+            var ink = active ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextDimBrush;
+            var icon = new FontIcon { Glyph = glyph, FontSize = 13, Foreground = ink, VerticalAlignment = VerticalAlignment.Center };
+            var text = Ui.Text(label, TextStyle.Small, active ? 600 : 500, ink, selectable: false);
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+            content.Children.Add(icon);
+            content.Children.Add(text);
+            var option = new Button
+            {
+                Content = content,
+                Padding = new Thickness(12, 4, 12, 4),
+                MinWidth = 0,
+                MinHeight = 0,
+                Background = OnyxTheme.TransparentBrush,
+                BorderThickness = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            option.SizeChanged += (_, e) => option.CornerRadius = new CornerRadius(e.NewSize.Height / 2);
+            foreach (var state in new[] { "PointerOver", "Pressed" })
+            {
+                option.Resources[$"ButtonBackground{state}"] = OnyxTheme.TransparentBrush;
+                option.Resources[$"ButtonBorderBrush{state}"] = OnyxTheme.TransparentBrush;
+            }
+            if (!active)
+            {
+                option.PointerEntered += (_, _) => icon.Foreground = text.Foreground = OnyxTheme.TextBrush;
+                option.PointerExited += (_, _) => icon.Foreground = text.Foreground = OnyxTheme.TextDimBrush;
+            }
+            AutomationProperties.SetName(option, name);
+            option.Click += (_, _) =>
+            {
+                if (key != current) changed(key);
+            };
+            row.Children.Add(option);
+        }
+        return Ui.PillShape(new Border
+        {
+            Child = row,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+    }
+
+    /// <summary>Cost | Tokens, for a chart that can count either.</summary>
+    public static Border MeasureSwitch(bool tokens, Action<bool> changed, string chart) =>
+        Switch([("cost", "Cost", "", $"Show {chart} as cost"), ("tokens", "Tokens", "", $"Show {chart} as tokens")],
+            tokens ? "tokens" : "cost", k => changed(k == "tokens"));
+
+    /// <summary>
+    /// A card that redraws on its own: a switch inside it calls the action it
+    /// is given, and only this card is rebuilt, not the page. The control that
+    /// had the keyboard gets it back (matched by its automation name).
+    /// </summary>
+    public static Border Redrawable(Func<Action, UIElement> build)
+    {
+        var host = new Border();
+        void Redraw()
+        {
+            var focused = host.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as DependencyObject : null;
+            var name = focused is not null && Within(focused, host) ? AutomationProperties.GetName(focused) : null;
+            // Back the same way it came, so a click leaves no keyboard focus ring.
+            var how = focused is Control { FocusState: not FocusState.Unfocused } had ? had.FocusState : FocusState.Programmatic;
+            var card = build(Redraw);
+            host.Child = card;
+            if (string.IsNullOrEmpty(name) || card is not FrameworkElement fe) return;
+            fe.Loaded += (_, _) =>
+            {
+                if (Find(fe, name) is Control c) c.Focus(how);
+            };
+        }
+        host.Child = build(Redraw);
+        return host;
+    }
+
+    private static bool Within(DependencyObject d, DependencyObject ancestor)
+    {
+        for (var x = d; x is not null; x = VisualTreeHelper.GetParent(x))
+            if (x == ancestor) return true;
+        return false;
+    }
+
+    private static DependencyObject? Find(DependencyObject root, string name)
+    {
+        if (AutomationProperties.GetName(root) == name) return root;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (Find(VisualTreeHelper.GetChild(root, i), name) is { } hit) return hit;
+        return null;
+    }
+
+    /// <summary>Controls side by side in a card's head, in the order given.</summary>
+    public static StackPanel Aside(params UIElement?[] items)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Top };
+        foreach (var item in items)
+            if (item is FrameworkElement e)
+            {
+                e.VerticalAlignment = VerticalAlignment.Center;
+                row.Children.Add(e);
+            }
+        return row;
     }
 
     /* ------------------------------------------------------------ Notices */

@@ -3,6 +3,17 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.20.0 - 2026-12-16
+
+- **Cost | Tokens switches.** Daily activity and Daily spend by model are one
+  card each again, with a switch in the corner that shows tokens instead of
+  spend, on the overview and on each project's page. Cost comes first each
+  time. The switch redraws only its own card, and the by-model range stays
+  as it was. Expand on the heat map opens the full history in the measure
+  shown.
+- **By model moved up.** Daily spend by model now follows the heat map, before
+  By day of week and By time of day. No total changes.
+
 ## 0.19.0 - 2026-12-15
 
 - **Share of tokens.** The Projects page shows a second ring beside Share of
