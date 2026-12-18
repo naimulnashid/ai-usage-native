@@ -142,10 +142,26 @@ public static class Ui
         };
         card.PointerExited += (_, _) =>
         {
-            card.BorderBrush = OnyxTheme.BorderBrush;
+            card.BorderBrush = RestBorder(card);
             Slide(card, 0, 200);
         };
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Border, Brush> RestBorders = new();
+
+    /// <summary>
+    /// A card's border at rest when it is not the usual one (a hidden project's
+    /// brighter edge). Hover and drag hand the border back to this, not to
+    /// <see cref="OnyxTheme.BorderBrush"/>, which wiped the mark on first hover.
+    /// </summary>
+    public static void SetRestBorder(Border card, Brush brush)
+    {
+        RestBorders.AddOrUpdate(card, brush);
+        card.BorderBrush = brush;
+    }
+
+    public static Brush RestBorder(Border card) =>
+        RestBorders.TryGetValue(card, out var brush) ? brush : OnyxTheme.BorderBrush;
 
     private static TranslateTransform Transform(UIElement element)
     {
@@ -407,6 +423,30 @@ public static class Ui
         link.Resources["HyperlinkButtonBackgroundPressed"] = OnyxTheme.TransparentBrush;
         link.Click += (_, _) => onClick();
         return link;
+    }
+
+    /// <summary>
+    /// Makes an element a link: a tap anywhere on it, or Enter / Space with
+    /// focus, runs <paramref name="open"/>. The tap is taken with
+    /// handledEventsToo, because selectable text inside marks it handled.
+    /// </summary>
+    public static void Clickable(FrameworkElement element, string name, Action open)
+    {
+        element.AddHandler(UIElement.TappedEvent, new Microsoft.UI.Xaml.Input.TappedEventHandler((_, e) =>
+        {
+            // A button inside (an info tip) does its own thing, not the link's.
+            for (var d = e.OriginalSource as DependencyObject; d is not null && d != element; d = VisualTreeHelper.GetParent(d))
+                if (d is ButtonBase) return;
+            open();
+        }), handledEventsToo: true);
+        element.IsTabStop = true;
+        element.UseSystemFocusVisuals = true;
+        element.FocusVisualMargin = new Thickness(-3);
+        element.KeyDown += (_, e) =>
+        {
+            if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space) open();
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(element, name);
     }
 
     /* ------------------------------------------------------------- Motion */

@@ -82,6 +82,9 @@ public sealed class StackedBarChart : ChartSurface
             var x = plotLeft + i * band;
             _bands.Add((x, band));
             double stacked = 0;
+            // The column's top is rounded as Onyx's column charts are (radius 5,
+            // Charts.cs), so only the topmost band gets the corners.
+            var topModel = _models.LastOrDefault(m => ValueOf(_days[i], m) > 0);
             foreach (var model in _models)
             {
                 var v = ValueOf(_days[i], model);
@@ -89,15 +92,11 @@ public sealed class StackedBarChart : ChartSurface
                 var y0 = Y(stacked);
                 var y1 = Y(stacked + v);
                 stacked += v;
-                var rect = new Rectangle
+                bars.Children.Add(new Microsoft.UI.Xaml.Shapes.Path
                 {
-                    Width = barW,
-                    Height = Math.Max(0, y0 - y1),
+                    Data = ChartKit.RoundedTop(new Rect(x + gap, y1, barW, Math.Max(0, y0 - y1)), model == topModel ? 5 : 0),
                     Fill = AgentTheme.ModelBrush(model),
-                };
-                Microsoft.UI.Xaml.Controls.Canvas.SetLeft(rect, x + gap);
-                Microsoft.UI.Xaml.Controls.Canvas.SetTop(rect, y1);
-                bars.Children.Add(rect);
+                });
             }
         }
         Plot.Children.Add(bars);

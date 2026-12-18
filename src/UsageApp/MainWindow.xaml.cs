@@ -58,7 +58,7 @@ public sealed partial class MainWindow : Window
         _logos = logos;
         _settings = settings;
         _exit = exit;
-        _ctx = new PageContext { State = state, Logos = logos, Colors = new ProjectColorStore(logos), Navigate = Navigate, Redraw = () => Rebuild(keepScroll: true), Window = this };
+        _ctx = new PageContext { State = state, Logos = logos, Colors = new ProjectColorStore(logos), Navigate = Navigate, Redraw = () => Rebuild(keepScroll: true), ScrollTo = ScrollTo, Window = this };
         _refresh = Ui.Button("", primary: true);
         _refresh.Click += (_, _) => _ = _state.RefreshAsync(_state.Provider);
 
@@ -253,6 +253,15 @@ public sealed partial class MainWindow : Window
         // Backspace follows the page's "←" link, as a browser's once did. A
         // KeyDown handler rather than an accelerator, and never while a text
         // field has focus, so editing a name or a price still deletes.
+        // "/" focuses the page's search box (rulebook: ui, "Keyboard"), on the
+        // same terms: never while typing in a field.
+        Root.KeyDown += (_, e) =>
+        {
+            if (e.Key is not ((Windows.System.VirtualKey)0xBF or Windows.System.VirtualKey.Divide) || _page?.Search is not { } search) return;
+            if (FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or PasswordBox or RichEditBox) return;
+            e.Handled = true;
+            search.Focus(FocusState.Keyboard);
+        };
         Root.KeyDown += (_, e) =>
         {
             if (e.Key != Windows.System.VirtualKey.Back || _page?.Back is not { } back) return;
@@ -260,6 +269,16 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             Navigate(back);
         };
+        // Alt+Left too, Windows' own back key (rulebook: ui, "Keyboard"). An
+        // accelerator: Alt combinations arrive as system keys, not KeyDown.
+        var altLeft = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Left, Modifiers = Windows.System.VirtualKeyModifiers.Menu };
+        altLeft.Invoked += (_, e) =>
+        {
+            if (_page?.Back is not { } back) return;
+            e.Handled = true;
+            Navigate(back);
+        };
+        Root.KeyboardAccelerators.Add(altLeft);
 
         // Page zoom, with a browser's keys: Ctrl with =/+ (and Shift, which
         // "+" needs on most layouts), the numpad's + and -, and 0 to reset.
@@ -693,6 +712,18 @@ public sealed partial class MainWindow : Window
         Rebuild(keepScroll: false);
     }
 
+    /// <summary>
+    /// Scrolls the page so <paramref name="target"/> sits at the top of the
+    /// view. Measured against the scroller, not left to StartBringIntoView,
+    /// which stopped a panel short of the target here.
+    /// </summary>
+    private void ScrollTo(FrameworkElement target)
+    {
+        _scroller.UpdateLayout();
+        var top = target.TransformToVisual(_scroller).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+        _scroller.ChangeView(null, Math.Max(0, _scroller.VerticalOffset + top - 16), null, disableAnimation: !OnyxMotion.Enabled);
+    }
+
     private void Navigate(Route route)
     {
         var same = route == _route;
@@ -710,7 +741,7 @@ public sealed partial class MainWindow : Window
             PageKind.Projects => new ProjectsPage(_ctx),
             PageKind.Project => new ProjectDetailPage(_ctx, _route.ProjectId ?? ""),
             PageKind.Activity => new ActivityPage(_ctx, _route.ProjectId, _route.Tokens),
-            _ => new OverviewPage(_ctx),
+            _ => new OverviewPage(_ctx, _route.Prices),
         };
         try
         {

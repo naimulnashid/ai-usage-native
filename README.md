@@ -233,9 +233,13 @@ Antigravity reads no such variable, so the app has its own:
 ## Usage
 
 - **Sidebar**: switch between All agents, Claude Code, Codex and Antigravity. **Top bar**: Overview and
-  Projects, Refresh (or F5), and Settings. **Backspace** goes back from a
-  project's page to Projects, and from the heat map's full history to the page
-  it was opened from.
+  Projects, Refresh (or F5), and Settings. **Backspace** or **Alt+Left** goes
+  back from a project's page to Projects, and from the heat map's full history
+  to the page it was opened from.
+- **Projects page**: filter the list by name or folder (**/** jumps to the
+  box) and sort it by spend, tokens, runtime, active days or name. A project's
+  name opens it wherever it appears: the overview's Largest project, and the
+  Longest chat and Peak tokens cards.
 - **Zoom** like a browser: **Ctrl+Plus** / **Ctrl+Minus**, **Ctrl+mouse wheel**,
   and **Ctrl+0** to reset, from 50% to 200%. The page reflows rather than
   scrolling sideways, and the level is remembered. The same commands are in the
@@ -274,7 +278,7 @@ Antigravity reads no such variable, so the app has its own:
   spend; Cost is shown first each time. Rates fall over time, so a day of the
   same work costs less later; tokens show how much was done, cache reads
   included. The heat map's **Expand** opens its full history in the measure
-  shown.
+  shown, with the same switch there.
 - **By day of week** and **By time of day**, side by side after Daily spend by
   model on the overview and on each project's page: the average runtime of each day
   of the week, and of each four-hour block of the day, so you can see which

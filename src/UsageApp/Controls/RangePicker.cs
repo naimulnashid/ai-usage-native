@@ -21,6 +21,23 @@ public static class RangePicker
     public static ComboBox Create(string automationName, Action<DayRange> onChange, DayRange initial = DayRange.Last30, DayRange[]? options = null)
     {
         options ??= ModelRanges;
+        var box = Menu();
+        foreach (var range in options)
+        {
+            box.Items.Add(new ComboBoxItem { Content = DayRanges.Label(range), Tag = range, FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small) });
+        }
+        box.SelectedIndex = Math.Max(0, Array.IndexOf(options, initial));
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedItem is ComboBoxItem { Tag: DayRange range }) onChange(range);
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, automationName);
+        return box;
+    }
+
+    /// <summary>An empty drop-down in the range menu's style, for any short list of choices (the Projects sort).</summary>
+    public static ComboBox Menu()
+    {
         var box = new ComboBox
         {
             FontFamily = OnyxFonts.Sans,
@@ -42,16 +59,6 @@ public static class RangePicker
         box.Resources["ComboBoxBorderBrushPressed"] = OnyxTheme.AccentBrush;
         box.Resources["ComboBoxDropDownBackground"] = OnyxTheme.PopoverBrush;
         box.Resources["ComboBoxDropDownBorderBrush"] = OnyxTheme.BorderStrongBrush;
-        foreach (var range in options)
-        {
-            box.Items.Add(new ComboBoxItem { Content = DayRanges.Label(range), Tag = range, FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small) });
-        }
-        box.SelectedIndex = Math.Max(0, Array.IndexOf(options, initial));
-        box.SelectionChanged += (_, _) =>
-        {
-            if (box.SelectedItem is ComboBoxItem { Tag: DayRange range }) onChange(range);
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, automationName);
         return box;
     }
 }

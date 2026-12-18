@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using UsageApp.Charting;
+using UsageApp.Controls;
 using UsageApp.Theme;
 using UsageCore.View;
 
@@ -42,13 +43,24 @@ public sealed class ActivityPage(PageContext ctx, string? projectId = null, bool
 
         var daily = project?.Daily ?? report.Daily;
         var from = HeatmapFigure.EarliestActiveDate(daily);
-        UIElement body = from is null
-            ? Ui.Text("No dated activity found.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush)
-            : HeatmapFigure.Expanded(report, daily, $"since {Format.DateStamp(from)}", tokens);
-        var title = OverviewPage.ActivityTitle(tokens);
-        var panel = Ui.Panel(project is null ? title : $"{title} · {project.Name}", null, null, body, titleIsPage: true);
-        panel.Margin = new Thickness(0, 16, 0, 22);
-        page.Children.Add(panel);
+        // Opens in the measure it was expanded from, and switches here too, as
+        // the strip does (the switch was left behind on the overview until 0.21.0).
+        var measure = tokens;
+        var card = OnyxRedrawable.Of((redraw, _) =>
+        {
+            UIElement body = from is null
+                ? Ui.Text("No dated activity found.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush)
+                : HeatmapFigure.Expanded(report, daily, $"since {Format.DateStamp(from)}", measure);
+            var title = OverviewPage.ActivityTitle(measure);
+            var swap = Parts.MeasureSwitch(measure, t =>
+            {
+                measure = t;
+                redraw();
+            }, "daily activity");
+            return Ui.Panel(project is null ? title : $"{title} · {project.Name}", null, OnyxSwitch.Aside(swap), body, titleIsPage: true);
+        });
+        card.Margin = new Thickness(0, 16, 0, 22);
+        page.Children.Add(card);
         return Placeholder.Real(data.Report) is null ? Skeleton.Apply(page) : page;
     }
 }

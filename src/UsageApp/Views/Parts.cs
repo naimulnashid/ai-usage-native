@@ -501,13 +501,21 @@ public static class Parts
     }
 
     /// <summary>Only when a model string has no rate-card entry: tokens counted, cost excluded.</summary>
-    public static UIElement? UnpricedNotice(ProviderMeta meta, IReadOnlyList<string> models)
+    /// <param name="showPrices">
+    /// Takes the reader to Model prices, several thousand pixels further down.
+    /// Null on All agents, which has no prices of its own.
+    /// </param>
+    public static UIElement? UnpricedNotice(ProviderMeta meta, IReadOnlyList<string> models, Action? showPrices = null)
     {
         if (models.Count == 0) return null;
         var one = models.Count == 1;
         var text = Ui.Paragraph(
             $"Unpriced model{(one ? "" : "s")}: {string.Join(" ", models.Select(m => $"`{m}`"))}. Tokens are counted but excluded from cost. Set {(one ? "its" : "their")} price in Model prices at the bottom of {(meta.IsCombined ? "its agent's" : "the")} overview.", OnyxTheme.TextDimBrush);
-        return Notice(text);
+        if (showPrices is null) return Notice(text);
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(text);
+        body.Children.Add(Ui.Link("Go to Model prices ↓", showPrices, brush: OnyxTheme.TextBrush));
+        return Notice(body);
     }
 
     /// <summary>

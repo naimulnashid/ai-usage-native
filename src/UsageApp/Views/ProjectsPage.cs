@@ -24,6 +24,38 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
 {
     private bool _showAll;
 
+    // Kept for the page's life, so a refresh or a hide keeps what was typed.
+    private string _filter = "";
+    private ProjectSort _sort = ProjectSort.Spend;
+    private TextBox? _search;
+
+    /// <summary>The filter box, for the "/" key.</summary>
+    public Control? Search => _search;
+
+    private enum ProjectSort { Spend, Tokens, Runtime, ActiveDays, Name }
+
+    /// <summary>Spend first: the order the page has always had.</summary>
+    private static readonly ProjectSort[] SortOptions = [ProjectSort.Spend, ProjectSort.Tokens, ProjectSort.Runtime, ProjectSort.ActiveDays, ProjectSort.Name];
+
+    private static string SortLabel(ProjectSort sort) => sort switch
+    {
+        ProjectSort.Tokens => "Tokens",
+        ProjectSort.Runtime => "Runtime",
+        ProjectSort.ActiveDays => "Active days",
+        ProjectSort.Name => "Name",
+        _ => "Spend",
+    };
+
+    /// <summary>Figures largest first, names A to Z (rulebook: components, "Table"); spend breaks ties.</summary>
+    private static IEnumerable<ProjectSummary> Sorted(IEnumerable<ProjectSummary> projects, ProjectSort sort) => sort switch
+    {
+        ProjectSort.Tokens => projects.OrderByDescending(p => p.Combined.TotalTokens).ThenByDescending(p => p.Combined.CostUsd),
+        ProjectSort.Runtime => projects.OrderByDescending(p => p.Combined.RuntimeSeconds).ThenByDescending(p => p.Combined.CostUsd),
+        ProjectSort.ActiveDays => projects.OrderByDescending(p => p.Daily.Count(d => Dates.IsDayKey(d.Date))).ThenByDescending(p => p.Combined.CostUsd),
+        ProjectSort.Name => projects.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase),
+        _ => projects,
+    };
+
     public UIElement Build()
     {
         var meta = ctx.State.Meta;
@@ -71,12 +103,108 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         var expanded = _showAll && hiddenCount > 0;
         var listed = expanded ? report.Projects : report.Projects.Where(p => !hidden.Contains(p.Id)).ToList();
         var own = ProjectSettings.Load(meta.Id);
-        for (var i = 0; i < listed.Count; i++)
+
+        // Filter and sort (rulebook: ui, "Filters" and "Sorting a list or grid
+        // of cards"): a search box across the row, the sort menu at its right,
+        // a clear button at the end once either is set. Typing refills the
+        // list only, so the box keeps focus.
+        var cards = new StackPanel();
+        var filter = new TextBox
         {
-            var card = ProjectCard(meta, listed[i], total, hidden.Contains(listed[i].Id), colors[listed[i].Id], report.Projects, own);
-            Ui.Rise(card, i * 40);
-            page.Children.Add(card);
+            Text = _filter,
+            PlaceholderText = "Filter projects",
+            FontFamily = OnyxFonts.Sans,
+            FontSize = OnyxText.Size(TextStyle.Small),
+            MinWidth = 0,
+            MinHeight = 0,
+            Padding = new Thickness(12, 6, 8, 6),
+            // The range menu's frame, so the two read as one row.
+            Background = OnyxTheme.SurfaceBrush,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Ui.RadiusSmall),
+            Foreground = OnyxTheme.TextBrush,
+        };
+        filter.Resources["TextControlBackgroundPointerOver"] = OnyxTheme.SurfaceBrush;
+        filter.Resources["TextControlBackgroundFocused"] = OnyxTheme.SurfaceBrush;
+        filter.Resources["TextControlBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
+        filter.Resources["TextControlBorderBrushFocused"] = OnyxTheme.AccentBrush;
+        filter.Resources["TextControlForegroundPointerOver"] = OnyxTheme.TextBrush;
+        filter.Resources["TextControlForegroundFocused"] = OnyxTheme.TextBrush;
+        filter.Resources["TextControlPlaceholderForeground"] = OnyxTheme.TextFaintBrush;
+        filter.Resources["TextControlPlaceholderForegroundPointerOver"] = OnyxTheme.TextFaintBrush;
+        filter.Resources["TextControlPlaceholderForegroundFocused"] = OnyxTheme.TextFaintBrush;
+        filter.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, "Filter projects by name or folder");
+        _search = filter;
+        var sort = RangePicker.Menu();
+        foreach (var option in SortOptions)
+            sort.Items.Add(new ComboBoxItem { Content = SortLabel(option), Tag = option, FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small) });
+        sort.SelectedIndex = Array.IndexOf(SortOptions, _sort);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(sort, "Sort projects by");
+        var clear = Ui.Button(new FontIcon { Glyph = "\uE894", FontSize = 13 }, padding: new Thickness(10, 7, 10, 7));
+        Ui.SetTip(clear, "Clear filter and sort");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(clear, "Clear filter and sort");
+
+        void Fill(bool rise)
+        {
+            cards.Children.Clear();
+            var query = _filter.Trim();
+            IEnumerable<ProjectSummary> shown = listed;
+            if (query.Length > 0)
+                shown = shown.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || (p.Cwd ?? p.Id).Contains(query, StringComparison.OrdinalIgnoreCase));
+            var ordered = Sorted(shown, _sort).ToList();
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                var card = ProjectCard(meta, ordered[i], total, hidden.Contains(ordered[i].Id), colors[ordered[i].Id], report.Projects, own);
+                if (rise) Ui.Rise(card, i * 40);
+                cards.Children.Add(card);
+            }
+            if (ordered.Count == 0 && listed.Count > 0)
+            {
+                var none = Ui.Text($"No project matches “{query}”.{(hiddenCount > 0 && !expanded ? " Hidden projects are not searched." : "")}", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
+                none.Margin = new Thickness(0, 4, 0, 14);
+                cards.Children.Add(none);
+            }
+            clear.Visibility = query.Length > 0 || _sort != ProjectSort.Spend ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        filter.TextChanged += (_, _) =>
+        {
+            _filter = filter.Text;
+            Fill(rise: false);
+        };
+        sort.SelectionChanged += (_, _) =>
+        {
+            if (sort.SelectedItem is not ComboBoxItem { Tag: ProjectSort chosen }) return;
+            _sort = chosen;
+            Fill(rise: false);
+        };
+        clear.Click += (_, _) =>
+        {
+            filter.Text = "";
+            sort.SelectedIndex = 0;
+            filter.Focus(FocusState.Programmatic);
+        };
+
+        if (listed.Count > 1)
+        {
+            var toolbar = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 0, 0, 14) };
+            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            toolbar.Children.Add(filter);
+            Grid.SetColumn(sort, 1);
+            sort.VerticalAlignment = VerticalAlignment.Stretch;
+            toolbar.Children.Add(sort);
+            Grid.SetColumn(clear, 2);
+            toolbar.Children.Add(clear);
+            page.Children.Add(toolbar);
+        }
+        else _search = null;
+        Fill(rise: true);
+        page.Children.Add(cards);
 
         if (listed.Count == 0)
         {
@@ -230,12 +358,29 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         var top = new Grid { ColumnSpacing = 20 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var identity = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
+        // A Grid, not a horizontal StackPanel, so a long name or path is
+        // ellipsised at the column's edge instead of running under the figures.
+        var identity = new Grid { ColumnSpacing = 14 };
+        identity.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        identity.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         identity.Children.Add(ProjectLogoView.Create(project.Name, ctx.Logos.PathFor(meta.Id, project.Name)));
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var nameLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        nameLine.Children.Add(Ui.Text(project.Name, TextStyle.H2, 620, spacing: -0.015));
-        if (isHidden) nameLine.Children.Add(Ui.Pill("Hidden", OnyxTheme.TextDimBrush, OnyxTheme.BorderStrongBrush));
+        Grid.SetColumn(names, 1);
+        // Left-aligned, so the name's star column is as wide as the name until
+        // the space runs out, then ellipsises with the pill and marks beside it.
+        var nameLine = new Grid { ColumnSpacing = 10, HorizontalAlignment = HorizontalAlignment.Left };
+        nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var nameText = Ui.Text(project.Name, TextStyle.H2, 620, spacing: -0.015);
+        Ui.SetTip(nameText, project.Name);
+        nameLine.Children.Add(nameText);
+        if (isHidden)
+        {
+            var pill = Ui.Pill("Hidden", OnyxTheme.TextDimBrush, OnyxTheme.BorderStrongBrush);
+            Grid.SetColumn(pill, 1);
+            nameLine.Children.Add(pill);
+        }
         if (project.Agents is { } agents)
         {
             // Which agents worked on it: their marks, each with its share.
@@ -246,6 +391,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
                 Ui.SetTip(mark, $"{Providers.Get(agent.Provider).Label} · {Format.Usd(agent.Combined.CostUsd)}");
                 marks.Children.Add(mark);
             }
+            Grid.SetColumn(marks, 2);
             nameLine.Children.Add(marks);
         }
         names.Children.Add(nameLine);
@@ -303,7 +449,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         {
             // Marked by a pill and a brighter edge, never by fading: most of a
             // card's text is TextFaint, which fails contrast the moment it dims.
-            card.BorderBrush = OnyxTheme.BorderStrongBrush;
+            Ui.SetRestBorder(card, OnyxTheme.BorderStrongBrush);
         }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{project.Name}, {Format.Usd(project.Combined.CostUsd)}, {share:0.0}% of total");
         // handledEventsToo: selectable text marks a tap as handled, which made
@@ -664,10 +810,10 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             e.DragUIOverride.Caption = $"Set as the logo for {project.Name}";
             card.BorderBrush = OnyxTheme.AccentBrush;
         };
-        card.DragLeave += (_, _) => card.BorderBrush = OnyxTheme.BorderBrush;
+        card.DragLeave += (_, _) => card.BorderBrush = Ui.RestBorder(card);
         card.Drop += async (_, e) =>
         {
-            card.BorderBrush = OnyxTheme.BorderBrush;
+            card.BorderBrush = Ui.RestBorder(card);
             if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
             var items = await e.DataView.GetStorageItemsAsync();
             var file = items.OfType<StorageFile>().FirstOrDefault(f => Array.IndexOf(ProjectLogos.Extensions, Path.GetExtension(f.Path).ToLowerInvariant()) >= 0);

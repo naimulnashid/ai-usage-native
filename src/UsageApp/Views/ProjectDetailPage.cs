@@ -83,7 +83,7 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
         page.Children.Add(headlineCard);
 
         var unpricedHere = project.PerModel.Where(kv => kv.Value.Unpriced).Select(kv => kv.Key).ToList();
-        if (Parts.UnpricedNotice(meta, unpricedHere) is { } unpriced) page.Children.Add(unpriced);
+        if (Parts.UnpricedNotice(meta, unpricedHere, meta.IsCombined ? null : () => ctx.Navigate(new Route(PageKind.Overview, Prices: true))) is { } unpriced) page.Children.Add(unpriced);
 
         // ---- The overview's sections, in the overview's order --------------------
         // Same panels, same names, this project's data - so the two pages read

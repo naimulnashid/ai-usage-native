@@ -14,8 +14,11 @@ namespace UsageApp.Views;
 /// activity cards and the heat map, the stacked daily charts, then the token
 /// and price tables. A project page is the same page at project scope.
 /// </summary>
-public sealed class OverviewPage(PageContext ctx) : IPage
+/// <param name="toPrices">Opened from a project's unpriced notice: scroll to Model prices once.</param>
+public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
 {
+    private bool _toPrices = toPrices;
+
     public UIElement Build()
     {
         var meta = ctx.State.Meta;
@@ -67,7 +70,9 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         Ui.Rise(headline);
         page.Children.Add(headline);
 
-        if (Parts.UnpricedNotice(meta, report.Diagnostics.UnpricedModels) is { } unpriced) page.Children.Add(unpriced);
+        // Assigned below; the link reads it when clicked.
+        FrameworkElement? pricesPanel = null;
+        if (Parts.UnpricedNotice(meta, report.Diagnostics.UnpricedModels, meta.IsCombined ? null : () => { if (pricesPanel is not null) ctx.ScrollTo(pricesPanel); }) is { } unpriced) page.Children.Add(unpriced);
         if (Parts.ParseWarnings(ReportState.NoteworthyWarnings(report.Diagnostics.Warnings)) is { } warnings) page.Children.Add(warnings);
 
         // ---- Daily combined spend ---------------------------------------------
@@ -82,6 +87,10 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = top.Name + " " });
             line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.Usd(top.Combined.CostUsd), Foreground = OnyxTheme.AccentBrush });
             box.Children.Add(line);
+            // It names a project, so it opens it (rulebook: ui, "Everything that names a thing links to it").
+            Ui.Clickable(box, $"Largest project: open {top.Name}", () => ctx.Navigate(new Route(PageKind.Project, top.Id)));
+            box.PointerEntered += (_, _) => line.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
+            box.PointerExited += (_, _) => line.TextDecorations = Windows.UI.Text.TextDecorations.None;
             largest = box;
         }
         var spend = Parts.SpendPanel([.. daily.Where(d => Dates.IsDayKey(d.Date))], daily, largest);
@@ -94,7 +103,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
 
         // ---- Activity: the cards, the heat map, then the daily charts ----------
         page.Children.Add(Ui.SectionTitle("Activity"));
-        page.Children.Add(ScoreCards.Build(meta, report.Activity, global.Combined));
+        page.Children.Add(ScoreCards.Build(meta, report.Activity, global.Combined, openProject: id => ctx.Navigate(new Route(PageKind.Project, id))));
         page.Children.Add(ActivityCard(ctx, report, daily, projectId: null));
 
         // By model right after the heat map (owner, 2026-12-16).
@@ -106,7 +115,17 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // ---- The detail tables: tokens, then the rates behind the costs --------
         page.Children.Add(TokenPanel(meta, global.PerModel, global.Combined));
         // Prices are set per agent, each against its own rate card; All agents has none of its own.
-        if (!meta.IsCombined) page.Children.Add(Ui.Panel("Model prices", ModelPrices.Subtitle, null, ModelPrices.Table(ctx, global.PerModel, report.ModelRates)));
+        if (!meta.IsCombined)
+        {
+            var prices = Ui.Panel("Model prices", ModelPrices.Subtitle, null, ModelPrices.Table(ctx, global.PerModel, report.ModelRates));
+            pricesPanel = prices;
+            page.Children.Add(prices);
+            if (_toPrices && Placeholder.Real(data.Report) is not null)
+            {
+                _toPrices = false;
+                prices.Loaded += (_, _) => ctx.ScrollTo(prices);
+            }
+        }
         return Placeholder.Real(data.Report) is null ? Skeleton.Apply(page) : page;
     }
 

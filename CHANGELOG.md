@@ -3,6 +3,24 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.21.0 - 2026-12-18
+
+- **Find a project.** The Projects page has a filter box (press **/** to jump
+  to it) and a sort menu: spend, tokens, runtime, active days or name.
+- **Names open their project.** The overview's Largest project, and the
+  Longest chat and Peak tokens cards, open the project they name.
+- **Go to Model prices.** The unpriced-model notice links straight to the
+  table that sets a price, from the overview or a project's page.
+- **Alt+Left goes back**, as Backspace does.
+- **Cost | Tokens on the full heat map.** Expand keeps the switch, so the full
+  history can change measure without going back.
+- **Fixes.** Top model no longer cuts a long name off mid-letter ("GPT-5.6
+  So"): it shrinks to fit and shows the full name on hover. Long project names
+  and folders end in an ellipsis instead of running under the figures. A
+  hidden project's brighter edge no longer disappears after the pointer
+  passes over it. Daily spend by model's columns have rounded tops like the
+  other column charts. No total changes.
+
 ## 0.20.1 - 2026-12-18
 
 - **Whole numbers on the token axis.** Daily tokens by model labels its axis
