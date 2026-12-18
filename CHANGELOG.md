@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.20.1 - 2026-12-18
+
+- **Whole numbers on the token axis.** Daily tokens by model labels its axis
+  400M, 300M, 200M rather than 400.00M; a tick that is not whole, such as
+  2.5M, keeps the digits it needs. No total changes.
+
 ## 0.20.0 - 2026-12-16
 
 - **Cost | Tokens switches.** Daily activity and Daily spend by model are one

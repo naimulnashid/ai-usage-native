@@ -169,5 +169,9 @@ public class ViewTests
         Assert.Equal("15:00", Format.Hour(15));
         Assert.Equal("$0", Format.UsdTick(0));
         Assert.Equal("$1.5", Format.UsdTick(1.5));
+        Assert.Equal("500M", Format.TokensTick(500_000_000));
+        Assert.Equal("1B", Format.TokensTick(1_000_000_000));
+        Assert.Equal("2.5M", Format.TokensTick(2_500_000));
+        Assert.Equal("0", Format.TokensTick(0));
     }
 }

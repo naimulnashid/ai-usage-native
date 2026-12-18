@@ -27,6 +27,15 @@ public static class Format
         return value.ToString("#,0", En);
     }
 
+    /// <summary>An axis tick: "500M", "1B", "2.5M"; ticks are round, so no trailing zeros.</summary>
+    public static string TokensTick(double value)
+    {
+        if (value >= 1_000_000_000) return (value / 1_000_000_000).ToString("0.##", En) + "B";
+        if (value >= 1_000_000) return (value / 1_000_000).ToString("0.##", En) + "M";
+        if (value >= 1_000) return (value / 1_000).ToString("0.##", En) + "K";
+        return value.ToString("#,0", En);
+    }
+
     public static string Duration(double seconds)
     {
         if (seconds <= 0) return "0m";

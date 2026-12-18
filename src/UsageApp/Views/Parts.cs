@@ -395,7 +395,7 @@ public static class Parts
         if (models.Count == 0) return NoDaysInRange(daily, range);
         var chart = spend
             ? new StackedBarChart(days, models, c => c.CostUsd, Format.UsdTick, v => Format.Usd(v), animate: animate)
-            : new StackedBarChart(days, models, c => c.TotalTokens, Format.Tokens, Format.Tokens, animate: animate);
+            : new StackedBarChart(days, models, c => c.TotalTokens, Format.TokensTick, Format.Tokens, animate: animate);
         var stack = new StackPanel();
         stack.Children.Add(chart);
         stack.Children.Add(ModelLegend(models, DayRanges.Sum(days), spend));
