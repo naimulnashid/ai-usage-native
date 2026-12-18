@@ -58,7 +58,7 @@ public sealed partial class MainWindow : Window
         _logos = logos;
         _settings = settings;
         _exit = exit;
-        _ctx = new PageContext { State = state, Logos = logos, Colors = new ProjectColorStore(logos), Navigate = Navigate, Redraw = () => Rebuild(keepScroll: true), ScrollTo = ScrollTo, Window = this };
+        _ctx = new PageContext { State = state, Logos = logos, Colors = new ProjectColorStore(logos), Navigate = Navigate, Redraw = () => Rebuild(keepScroll: true), ScrollTo = ScrollTo, Window = this, Prefs = _settings };
         _refresh = Ui.Button("", primary: true);
         _refresh.Click += (_, _) => _ = _state.RefreshAsync(_state.Provider);
 
@@ -99,6 +99,7 @@ public sealed partial class MainWindow : Window
         if (light != OnyxTheme.IsLight) AgentTheme.Apply(light, _state.Meta);
         ApplyControlTheme();
         foreach (var (image, file, blackOnLight) in _railMarks) _ = AgentMark.Load(image, file, blackOnLight);
+        _themeShown?.Invoke();
         UpdateChrome();
         Rebuild(keepScroll: true);
     }
@@ -250,6 +251,46 @@ public sealed partial class MainWindow : Window
         };
         Root.KeyboardAccelerators.Add(f5);
 
+        // Ctrl+F focuses the page's search box, even from another field
+        // (rulebook: ui, "Keyboard"); "/" does the same when not typing.
+        var find = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        find.Invoked += (_, e) =>
+        {
+            if (_page?.Search is not { } search) return;
+            e.Handled = true;
+            search.Focus(FocusState.Keyboard);
+            if (search is TextBox box) box.SelectAll();
+        };
+        Root.KeyboardAccelerators.Add(find);
+
+        // Alt+1 to Alt+4: the rail's agents, top to bottom (owner, 2026-12-18).
+        var railOrder = Providers.All.Prepend(Providers.Combined).Select(m => m.Id).ToArray();
+        for (var i = 0; i < railOrder.Length && i < 9; i++)
+        {
+            var id = railOrder[i];
+            var key = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Number1 + i, Modifiers = Windows.System.VirtualKeyModifiers.Menu };
+            key.Invoked += (_, e) =>
+            {
+                e.Handled = true;
+                if (id != _state.Provider) SelectProvider(id);
+            };
+            Root.KeyboardAccelerators.Add(key);
+        }
+
+        // A search box lets go on a click outside it (rulebook: ui, "Controls"),
+        // so "/" and Backspace work again. A click on a control moves focus
+        // there by itself; this covers text, cards and empty page.
+        Root.Children.Add(_focusSink);
+        _focusSink.LostFocus += (_, _) => _focusSink.IsTabStop = false;
+        Root.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) =>
+        {
+            if (_page?.Search is not { } search || !ReferenceEquals(FocusManager.GetFocusedElement(Root.XamlRoot), search)) return;
+            for (var d = e.OriginalSource as DependencyObject; d is not null; d = VisualTreeHelper.GetParent(d))
+                if (ReferenceEquals(d, search)) return;
+            _focusSink.IsTabStop = true;
+            _focusSink.Focus(FocusState.Pointer);
+        }), handledEventsToo: true);
+
         // Backspace follows the page's "←" link, as a browser's once did. A
         // KeyDown handler rather than an accelerator, and never while a text
         // field has focus, so editing a name or a price still deletes.
@@ -362,6 +403,7 @@ public sealed partial class MainWindow : Window
             CornerRadius = new CornerRadius(Ui.RadiusSmall),
             Content = new FontIcon { Glyph = "", FontSize = 16, Foreground = OnyxTheme.TextDimBrush },
         };
+        OnyxCursor.Hand(burger);
         burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
         burger.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
         burger.Click += (_, _) =>
@@ -406,6 +448,7 @@ public sealed partial class MainWindow : Window
                 CornerRadius = new CornerRadius(Ui.RadiusSmall),
                 BorderThickness = new Thickness(1),
             };
+            OnyxCursor.Hand(item);
             item.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
             item.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
             ToolTipService.SetToolTip(item, meta.Label);
@@ -483,6 +526,12 @@ public sealed partial class MainWindow : Window
 
     /* ------------------------------------------------------------ Top bar */
 
+    /// <summary>Takes focus from a search box on an outside click; a Tab stop only for that moment.</summary>
+    private readonly Border _focusSink = new() { Width = 0, Height = 0, IsTabStop = false };
+
+    /// <summary>The project shown, beside the tabs ("› Recipe Box"), so it stays named while scrolled.</summary>
+    private readonly StackPanel _crumb = new() { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+
     private Border BuildTopBar()
     {
         var grid = new Grid { ColumnSpacing = 28, MaxWidth = OnyxMetrics.ContentMax - 2 * OnyxMetrics.GutterPage, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -503,6 +552,7 @@ public sealed partial class MainWindow : Window
                 CornerRadius = new CornerRadius(Ui.RadiusSmall),
                 BorderThickness = new Thickness(1),
             };
+            OnyxCursor.Hand(tab);
             tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
             tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
             var target = kind;
@@ -510,14 +560,25 @@ public sealed partial class MainWindow : Window
             _tabs[kind] = tab;
             nav.Children.Add(tab);
         }
+        nav.Children.Add(_crumb);
         Grid.SetColumn(nav, 1);
         grid.Children.Add(nav);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, HorizontalAlignment = HorizontalAlignment.Right };
         _refreshMeta.VerticalAlignment = VerticalAlignment.Center;
         right.Children.Add(_refreshMeta);
-        right.Children.Add(SettingsButton());
+        // Right to left, as the rulebook orders a top bar (ui, "Top bar order"):
+        // settings, the theme toggle, a thin divider, the primary action.
         right.Children.Add(_refresh);
+        right.Children.Add(new Border
+        {
+            Width = 1,
+            Height = 26,
+            Background = OnyxTheme.BorderStrongBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        right.Children.Add(ThemeButton());
+        right.Children.Add(SettingsButton());
         Grid.SetColumn(right, 2);
         grid.Children.Add(right);
 
@@ -580,10 +641,48 @@ public sealed partial class MainWindow : Window
         _zoomTimer.Start();
     }
 
+    /// <summary>
+    /// Dark or light in one click, no menu (rulebook: ui, "Top bar order",
+    /// 2026-12-17). The one icon button with a border. From "Use Windows
+    /// setting" a click picks the opposite of what is shown and stops following
+    /// Windows; Settings turns that back on.
+    /// </summary>
+    private Button ThemeButton()
+    {
+        var icon = new FontIcon { FontSize = 16 };
+        var button = Ui.Button(icon, padding: new Thickness(11, 10, 11, 10));
+        void Show()
+        {
+            // The icon is the theme a click switches TO: a sun on dark, a moon on light.
+            icon.Glyph = OnyxTheme.IsLight ? "\uE708" : "\uE706";
+            var name = OnyxTheme.IsLight ? "Switch to dark theme" : "Switch to light theme";
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+            ToolTipService.SetToolTip(button, name);
+        }
+        Show();
+        _themeShown = Show;
+        button.Click += (_, _) =>
+        {
+            _settings.Theme = OnyxTheme.IsLight ? "dark" : "light";
+            _settings.Save();
+            ApplyThemeChoice();
+            SettingsChanged?.Invoke();
+        };
+        return button;
+    }
+
+    /// <summary>Updates the theme button after any theme change, Settings' included.</summary>
+    private Action? _themeShown;
+
     /// <summary>The app's own options, which the original had no need for.</summary>
     private Button SettingsButton()
     {
         var button = Ui.Button(new FontIcon { Glyph = "", FontSize = 16 }, padding: new Thickness(11, 10, 11, 10));
+        // No border: the theme toggle beside it is the one icon button with one.
+        button.BorderBrush = OnyxTheme.TransparentBrush;
+        button.Background = OnyxTheme.TransparentBrush;
+        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TransparentBrush;
+        button.Resources["ButtonBorderBrushPressed"] = OnyxTheme.TransparentBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Settings");
         ToolTipService.SetToolTip(button, "Settings");
         var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
@@ -627,22 +726,10 @@ public sealed partial class MainWindow : Window
         flyout.Items.Add(tray);
         flyout.Items.Add(new MenuFlyoutSeparator());
 
-        // Theme: Dark (the default), Light, or follow Windows.
-        var theme = new MenuFlyoutSubItem { Text = "Theme", Icon = new FontIcon { Glyph = "" } };
-        foreach (var (value, label) in new[] { ("dark", "Dark"), ("light", "Light"), ("system", "Use Windows setting") })
-        {
-            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "theme" };
-            item.Click += (_, _) =>
-            {
-                _settings.Theme = value;
-                _settings.Save();
-                ApplyThemeChoice();
-                SettingsChanged?.Invoke();
-            };
-            flyout.Opening += (_, _) => item.IsChecked = _settings.Theme == value;
-            theme.Items.Add(item);
-        }
-        flyout.Items.Add(theme);
+        // Theme has its own button in the top bar; Use Windows setting is in Settings.
+        var settings = new MenuFlyoutItem { Text = "Settings…", Icon = new FontIcon { Glyph = "\uE713" } };
+        settings.Click += async (_, _) => await ShowSettingsDialog();
+        flyout.Items.Add(settings);
         flyout.Items.Add(new MenuFlyoutSeparator());
 
         // The zoom keys, findable. The shortcut text is shown, not bound: the
@@ -676,6 +763,10 @@ public sealed partial class MainWindow : Window
         button.Flyout = Ui.Menu(flyout);
         return button;
     }
+
+    private Task ShowSettingsDialog() => SettingsDialog.ShowAsync(this, _settings,
+        () => { ApplyThemeChoice(); SettingsChanged?.Invoke(); },
+        () => _ = _state.RefreshAsync(ProviderId.Combined));
 
     /// <summary>Raised when a setting the tray process also goes by was changed here.</summary>
     public event Action? SettingsChanged;
@@ -954,6 +1045,7 @@ public sealed partial class MainWindow : Window
             tab.BorderBrush = active ? OnyxTheme.AccentGlowBrush : OnyxTheme.TransparentBrush;
             if (tab.Content is TextBlock text) text.Foreground = active ? OnyxTheme.AccentBrush : OnyxTheme.TextDimBrush;
         }
+        UpdateCrumb();
         foreach (var (id, (button, label)) in _railItems)
         {
             var active = id == _state.Provider;
@@ -961,5 +1053,30 @@ public sealed partial class MainWindow : Window
             button.BorderBrush = active ? OnyxTheme.AccentGlowBrush : OnyxTheme.TransparentBrush;
             label.Foreground = active ? OnyxTheme.AccentBrush : OnyxTheme.TextDimBrush;
         }
+    }
+
+    /// <summary>
+    /// "› Recipe Box" beside Projects on a project's pages. On the project's
+    /// full heat map it is a link back to the project; on the project page it
+    /// names the page and goes nowhere.
+    /// </summary>
+    private void UpdateCrumb()
+    {
+        _crumb.Children.Clear();
+        var id = _route.Kind is PageKind.Project or PageKind.Activity ? _route.ProjectId : null;
+        var project = id is null ? null : Placeholder.Real(_state.Current.Report)?.Projects.FirstOrDefault(p => p.Id == id);
+        if (project is null) return;
+        _crumb.Children.Add(Ui.Text("›", TextStyle.Body, 400, OnyxTheme.TextFaintBrush, selectable: false));
+        FrameworkElement name;
+        if (_route.Kind == PageKind.Activity)
+        {
+            var target = new Route(PageKind.Project, project.Id);
+            name = Ui.Link(project.Name, () => Navigate(target), brush: OnyxTheme.TextBrush);
+        }
+        else name = Ui.Text(project.Name, TextStyle.Small, 600, OnyxTheme.TextBrush);
+        name.MaxWidth = 280;
+        name.VerticalAlignment = VerticalAlignment.Center;
+        Ui.SetTip(name, project.Name);
+        _crumb.Children.Add(name);
     }
 }

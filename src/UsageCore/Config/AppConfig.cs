@@ -182,6 +182,55 @@ public static class AppConfig
     }
 
     /// <summary>
+    /// Writes the four values the app's Settings dialog edits into
+    /// <c>settings.json</c>. The file is the user's own, documented with
+    /// <c>_</c> keys, so every other key is kept, in its order; only these four
+    /// change. <paramref name="localUtcOffsetHours"/> null removes the key, so
+    /// the day boundary follows this PC's offset again. Unreadable JSON is not
+    /// written over: the dialog says so instead.
+    /// </summary>
+    public static void SaveSettings(double? localUtcOffsetHours, WeekStart weekStartsOn, double maxIdleGapMinutes, int projectDonutSlices, string? configDir = null)
+    {
+        var dir = configDir ?? AppPaths.ConfigDir;
+        var file = Path.Combine(dir, "settings.json");
+        System.Text.Json.Nodes.JsonObject root;
+        if (File.Exists(file))
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            root = node as System.Text.Json.Nodes.JsonObject ?? throw new InvalidOperationException("settings.json does not hold a JSON object, so it was left as it is.");
+        }
+        else root = [];
+
+        if (localUtcOffsetHours is { } offset) root["localUtcOffsetHours"] = offset;
+        else root.Remove("localUtcOffsetHours");
+        root["weekStartsOn"] = weekStartsOn.ToString().ToLowerInvariant();
+        root["maxIdleGapMinutes"] = maxIdleGapMinutes;
+        root["projectDonutSlices"] = Math.Clamp(projectDonutSlices, 1, MaxProjectDonutSlices);
+
+        Directory.CreateDirectory(dir);
+        var temp = file + ".tmp";
+        // Relaxed escaping: the notes are prose, and "you're" must not come back as "you\u0027re".
+        File.WriteAllText(temp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        File.Move(temp, file, overwrite: true);
+    }
+
+    /// <summary>Whether <c>settings.json</c> pins the day boundary, rather than following this PC.</summary>
+    public static bool PinsUtcOffset(string? configDir = null)
+    {
+        var file = Path.Combine(configDir ?? AppPaths.ConfigDir, "settings.json");
+        if (!File.Exists(file)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(file), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("localUtcOffsetHours", out var v) && v.ValueKind == JsonValueKind.Number;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// <c>projects.json</c> / <c>codex-projects.json</c>. Agents key projects by
     /// working directory, so renaming or moving a folder splits a project's
     /// history in two; <c>merge</c> stitches it back. Keys starting with <c>_</c>

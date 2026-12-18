@@ -59,6 +59,7 @@ public static class RangePicker
         box.Resources["ComboBoxBorderBrushPressed"] = OnyxTheme.AccentBrush;
         box.Resources["ComboBoxDropDownBackground"] = OnyxTheme.PopoverBrush;
         box.Resources["ComboBoxDropDownBorderBrush"] = OnyxTheme.BorderStrongBrush;
+        OnyxCursor.Hand(box);
         return box;
     }
 }

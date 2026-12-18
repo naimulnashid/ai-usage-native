@@ -24,6 +24,9 @@ public sealed class UiSettings
     /// <summary>"dark" (the default), "light", or "system" to follow Windows.</summary>
     public string Theme { get; set; } = "dark";
 
+    /// <summary>The Projects page as "list" (the default) or "grid", as the siblings' Table | Grid is remembered.</summary>
+    public string ProjectsView { get; set; } = "list";
+
     /// <summary>Whether the "still running in the tray" note has been shown once.</summary>
     public bool TrayNoteShown { get; set; }
 

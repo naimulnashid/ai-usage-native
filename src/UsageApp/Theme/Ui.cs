@@ -296,6 +296,7 @@ public static class Ui
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(6, 0, 0, 0),
         };
+        OnyxCursor.Hand(button);
         button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.TransparentBrush;
         button.Resources["ButtonBackgroundPressed"] = OnyxTheme.TransparentBrush;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
@@ -381,6 +382,7 @@ public static class Ui
         button.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
         button.PointerEntered += (_, _) => { if (button.IsEnabled) button.Translation = new Vector3(0, -1, 0); };
         button.PointerExited += (_, _) => button.Translation = Vector3.Zero;
+        OnyxCursor.Hand(button);
         return button;
     }
 
@@ -422,6 +424,7 @@ public static class Ui
         link.Resources["HyperlinkButtonBackgroundPointerOver"] = OnyxTheme.TransparentBrush;
         link.Resources["HyperlinkButtonBackgroundPressed"] = OnyxTheme.TransparentBrush;
         link.Click += (_, _) => onClick();
+        OnyxCursor.Hand(link);
         return link;
     }
 
@@ -439,6 +442,7 @@ public static class Ui
                 if (d is ButtonBase) return;
             open();
         }), handledEventsToo: true);
+        OnyxCursor.Hand(element);
         element.IsTabStop = true;
         element.UseSystemFocusVisuals = true;
         element.FocusVisualMargin = new Thickness(-3);

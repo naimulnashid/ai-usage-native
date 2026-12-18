@@ -29,6 +29,9 @@ public sealed class PageContext
     /// <summary>Scrolls the page so the element sits at the top of the view (a jump link).</summary>
     public required Action<FrameworkElement> ScrollTo { get; init; }
     public required Window Window { get; init; }
+
+    /// <summary>The app's own preferences (app-settings.json), for a page that remembers a view.</summary>
+    public required UiSettings Prefs { get; init; }
 }
 
 /// <summary>A page builds its whole tree from the current report, and rebuilds on change.</summary>

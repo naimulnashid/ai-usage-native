@@ -220,6 +220,7 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
                 chip.PointerEntered += (_, _) => chip.Background = OnyxTheme.SurfaceHoverBrush;
                 chip.PointerExited += (_, _) => chip.Background = OnyxTheme.SurfaceBrush;
                 chip.Tapped += (_, _) => ctx.Navigate(new Route(PageKind.Project, id));
+                OnyxCursor.Hand(chip);
                 chip.IsTabStop = true;
                 chip.UseSystemFocusVisuals = true;
                 chip.KeyDown += (_, e) =>
@@ -279,8 +280,11 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
         {
             var pct = (recent - previous) / previous * 100;
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            // Red is for money going out; more tokens is neither good nor bad.
-            var colour = tokens ? OnyxTheme.TextBrush : pct > 0 ? OnyxTheme.DangerBrush : OnyxTheme.SuccessBrush;
+            // More is green and less is red, in both measures: more means more
+            // work done (owner, 2026-12-18; it was red for more spend, and
+            // neutral for tokens), by the owner's choice over the design system's
+            // "red only for money going out".
+            var colour = pct > 0 ? OnyxTheme.SuccessBrush : pct < 0 ? OnyxTheme.DangerBrush : OnyxTheme.TextBrush;
             line.Children.Add(Ui.Text($"{(pct > 0 ? "↑" : "↓")} {Math.Abs(pct):0}%", TextStyle.H2, 640, colour, numeric: true));
             var vs = Ui.Text("vs previous 7 days", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
             vs.VerticalAlignment = VerticalAlignment.Center;

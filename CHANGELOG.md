@@ -3,6 +3,29 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.22.0 - 2026-12-18
+
+- **Theme in one click.** A sun or moon button beside Settings switches
+  between dark and light. Refresh, a divider, the theme button and Settings
+  now sit in that order at the right of the top bar.
+- **Settings dialog.** Settings… sets the first day of the week, the day
+  boundary (or this PC's time zone), the idle cutoff and how many projects
+  each ring names, which before meant editing settings.json, and lists the
+  keyboard shortcuts.
+- **Projects as a grid.** A List | Grid switch beside the sort menu,
+  remembered. Each card has its ring colour down its left edge and a thicker
+  model bar.
+- **The two rings point together.** Pointing at a project in Share of spend
+  or Share of tokens lights it up in both.
+- **The project stays named.** On a project's page its name follows the
+  Projects tab in the top bar.
+- **Keys.** Ctrl+F jumps to the project filter, and a click elsewhere lets go
+  of it. Alt+1 to Alt+4 switch agents.
+- **The hand cursor** over everything that opens or does something; text you
+  can select keeps the text cursor.
+- **Week-on-week in green when it went up.** The trend over Daily activity is
+  green for more and red for less, in spend and tokens alike.
+
 ## 0.21.0 - 2026-12-18
 
 - **Find a project.** The Projects page has a filter box (press **/** to jump

@@ -157,7 +157,12 @@ public static class ScoreCards
             border.PointerEntered += (_, _) => { iconBrush.Color = OnyxTheme.AccentColor; icon.Opacity = 1; };
             border.PointerExited += (_, _) => { iconBrush.Color = OnyxTheme.TextFaintBrush.Color; icon.Opacity = 0.72; };
             if (card.Opens is { } record && openProject is not null)
+            {
                 Ui.Clickable(border, $"{card.Label}: open {record.ProjectName}", () => openProject(record.ProjectId));
+                // Text as wide as itself: the card's blank space shows the hand,
+                // the text the I-beam (it stays selectable; owner, 2026-12-18).
+                foreach (var child in stack.Children.OfType<FrameworkElement>()) child.HorizontalAlignment = HorizontalAlignment.Left;
+            }
             Ui.Rise(border, i * 35);
             grid.Children.Add(border);
         }

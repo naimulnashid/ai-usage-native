@@ -62,6 +62,8 @@ public static class OnyxSwitch
                 option.PointerExited += (_, _) => icon.Foreground = text.Foreground = OnyxTheme.TextDimBrush;
             }
             AutomationProperties.SetName(option, name);
+            // The hand on the option that would change something; the shown one is not a link.
+            if (!active) OnyxCursor.Hand(option);
             option.Click += (_, _) =>
             {
                 if (key != current) changed(key);

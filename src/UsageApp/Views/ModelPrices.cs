@@ -342,6 +342,7 @@ public static class ModelPrices
                 Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(AgentTheme.PaletteShade(shade)),
                 BorderThickness = new Thickness(2),
             };
+            OnyxCursor.Hand(swatch);
             swatch.Resources["ButtonBackgroundPointerOver"] = swatch.Background;
             swatch.Resources["ButtonBackgroundPressed"] = swatch.Background;
             swatch.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextDimBrush;

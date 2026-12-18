@@ -221,6 +221,25 @@ public static class OnyxMotion
     }
 }
 
+/// <summary>
+/// The pointer over an element (rulebook: ui, "Cursor"): the hand over
+/// anything that acts as a button or a link. WinUI keeps
+/// <c>ProtectedCursor</c> protected, so a control built by composition rather
+/// than subclassing sets it through reflection. Selectable text keeps its
+/// I-beam over the text itself.
+/// </summary>
+public static class OnyxCursor
+{
+    private static readonly System.Reflection.PropertyInfo? Cursor =
+        typeof(UIElement).GetProperty("ProtectedCursor", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+    public static T Hand<T>(T element) where T : UIElement
+    {
+        Cursor?.SetValue(element, Microsoft.UI.Input.InputSystemCursor.Create(Microsoft.UI.Input.InputSystemCursorShape.Hand));
+        return element;
+    }
+}
+
 /// <summary>The type styles of the tokens. Text is set in one of these and in no other size.</summary>
 public enum TextStyle { Hero, Stat, H1, H2, Body, Small, Label, Caption, Mono }
 

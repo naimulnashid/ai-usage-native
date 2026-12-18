@@ -56,6 +56,47 @@ public class ProjectSettingsTests
     }
 
     [Fact]
+    public void SaveSettings_KeepsTheUsersOwnKeysAndNotes_AndChangesOnlyItsFour()
+    {
+        using var tmp = new TempDir();
+        File.WriteAllText(tmp.Combine("settings.json"), """
+            {
+              // a comment, which JSON with comments allows
+              "_comment": "the user's note",
+              "localUtcOffsetHours": 6,
+              "_weekStartsOn": "monday, sunday or saturday",
+              "weekStartsOn": "monday",
+              "suspiciousOutputTokens": 7,
+            }
+            """);
+
+        AppConfig.SaveSettings(null, WeekStart.Saturday, 45, 12, tmp.Path);
+
+        var text = File.ReadAllText(tmp.Combine("settings.json"));
+        Assert.Contains("\"_comment\": \"the user's note\"", text);
+        Assert.Contains("\"_weekStartsOn\"", text);
+        Assert.False(AppConfig.PinsUtcOffset(tmp.Path));
+        var loaded = AppConfig.LoadSettings(tmp.Path);
+        Assert.Equal(WeekStart.Saturday, loaded.WeekStartsOn);
+        Assert.Equal(45, loaded.MaxIdleGapMinutes);
+        Assert.Equal(12, loaded.ProjectDonutSlices);
+        Assert.Equal(7, loaded.SuspiciousOutputTokens);
+
+        AppConfig.SaveSettings(5.5, WeekStart.Monday, 30, 9, tmp.Path);
+        Assert.True(AppConfig.PinsUtcOffset(tmp.Path));
+        Assert.Equal(5.5, AppConfig.LoadSettings(tmp.Path).LocalUtcOffsetHours);
+    }
+
+    [Fact]
+    public void SaveSettings_LeavesAFileThatIsNotAnObjectAlone()
+    {
+        using var tmp = new TempDir();
+        File.WriteAllText(tmp.Combine("settings.json"), "[1, 2]");
+        Assert.Throws<InvalidOperationException>(() => AppConfig.SaveSettings(null, WeekStart.Monday, 30, 9, tmp.Path));
+        Assert.Equal("[1, 2]", File.ReadAllText(tmp.Combine("settings.json")));
+    }
+
+    [Fact]
     public void SavesANameAndAMerge_ReadsThemBack_AndClearsThem()
     {
         using var tmp = new TempDir();

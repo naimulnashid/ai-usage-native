@@ -84,10 +84,12 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         // Spend and tokens side by side (owner's request, 2026-12-15): cache
         // reads are most of the tokens at a tenth of the price, so the two
         // rank projects differently. Same colours, so a project is found in both.
+        // One hover across both rings: a project pointed at in one lights up in the other.
+        var rings = new RingLink();
         var spendPanel = Ui.Panel("Share of spend", null, null,
-            ShareChart(report.Projects, p => p.Combined.CostUsd, total, v => Format.Usd(v), hidden, colors, maxSlices));
+            ShareChart(report.Projects, p => p.Combined.CostUsd, total, v => Format.Usd(v), hidden, colors, maxSlices, rings));
         var tokenPanel = Ui.Panel("Share of tokens", null, null,
-            ShareChart(report.Projects, p => p.Combined.TotalTokens, report.Global.Combined.TotalTokens, Format.Tokens, hidden, colors, maxSlices));
+            ShareChart(report.Projects, p => p.Combined.TotalTokens, report.Global.Combined.TotalTokens, Format.Tokens, hidden, colors, maxSlices, rings));
         // The column gap is the gap between stacked panels, as in By day of week / By time of day.
         var donuts = new Grid { ColumnSpacing = 22 };
         donuts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -108,7 +110,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         // of cards"): a search box across the row, the sort menu at its right,
         // a clear button at the end once either is set. Typing refills the
         // list only, so the box keeps focus.
-        var cards = new StackPanel();
+        var cards = new Border();
         var filter = new TextBox
         {
             Text = _filter,
@@ -146,26 +148,34 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         Ui.SetTip(clear, "Clear filter and sort");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(clear, "Clear filter and sort");
 
+        var grid = ctx.Prefs.ProjectsView == "grid";
         void Fill(bool rise)
         {
-            cards.Children.Clear();
             var query = _filter.Trim();
             IEnumerable<ProjectSummary> shown = listed;
             if (query.Length > 0)
                 shown = shown.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                     || (p.Cwd ?? p.Id).Contains(query, StringComparison.OrdinalIgnoreCase));
             var ordered = Sorted(shown, _sort).ToList();
+            // List or Grid (as the siblings' Table | Grid): the same cards'
+            // facts, the grid's smaller, auto-fitting as theirs do.
+            Panel host = grid ? FitGrid.AutoFit(250, 14) : new StackPanel();
+            if (grid) host.Margin = new Thickness(0, 0, 0, 14);
             for (var i = 0; i < ordered.Count; i++)
             {
-                var card = ProjectCard(meta, ordered[i], total, hidden.Contains(ordered[i].Id), colors[ordered[i].Id], report.Projects, own);
-                if (rise) Ui.Rise(card, i * 40);
-                cards.Children.Add(card);
+                var p = ordered[i];
+                var card = grid
+                    ? GridCard(meta, p, total, hidden.Contains(p.Id), colors[p.Id], report.Projects, own)
+                    : ProjectCard(meta, p, total, hidden.Contains(p.Id), colors[p.Id], report.Projects, own);
+                if (rise) Ui.Rise(card, Math.Min(i * (grid ? 22 : 40), 360));
+                host.Children.Add(card);
             }
+            cards.Child = host;
             if (ordered.Count == 0 && listed.Count > 0)
             {
                 var none = Ui.Text($"No project matches “{query}”.{(hiddenCount > 0 && !expanded ? " Hidden projects are not searched." : "")}", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
                 none.Margin = new Thickness(0, 4, 0, 14);
-                cards.Children.Add(none);
+                cards.Child = none;
             }
             clear.Visibility = query.Length > 0 || _sort != ProjectSort.Spend ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -194,12 +204,24 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             toolbar.Children.Add(filter);
-            Grid.SetColumn(sort, 1);
+            Grid.SetColumn(clear, 1);
+            toolbar.Children.Add(clear);
+            Grid.SetColumn(sort, 2);
             sort.VerticalAlignment = VerticalAlignment.Stretch;
             toolbar.Children.Add(sort);
-            Grid.SetColumn(clear, 2);
-            toolbar.Children.Add(clear);
+            // List | Grid, remembered (app-settings.json), at the row's right end.
+            var view = OnyxSwitch.Of([("list", "List", "\uE8FD", "Show projects as a list"), ("grid", "Grid", "\uF0E2", "Show projects as a grid")],
+                grid ? "grid" : "list", key =>
+                {
+                    ctx.Prefs.ProjectsView = key;
+                    ctx.Prefs.Save();
+                    // A rebuild, which keeps the filter and sort (fields of this page).
+                    ctx.Redraw();
+                });
+            Grid.SetColumn(view, 3);
+            toolbar.Children.Add(view);
             page.Children.Add(toolbar);
         }
         else _search = null;
@@ -240,7 +262,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
     /// <param name="value">What a slice measures: spend or tokens. The ranking,
     /// and so which projects get a slice of their own, follows it.</param>
     private UIElement ShareChart(List<ProjectSummary> projects, Func<ProjectSummary, double> value, double total, Func<double, string> format,
-        IReadOnlySet<string> hiddenIds, Dictionary<string, (string Hex, ProjectColorSource Source)> colors, int maxSlices)
+        IReadOnlySet<string> hiddenIds, Dictionary<string, (string Hex, ProjectColorSource Source)> colors, int maxSlices, RingLink link)
     {
         var ranked = projects.Where(p => value(p) > 0).OrderByDescending(value).ToList();
         if (ranked.Count == 0 || total <= 0) return new Border();
@@ -289,6 +311,9 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             row.Children.Add(mark);
             var name = Ui.Text(slice.Name, TextStyle.Small, 550);
             name.VerticalAlignment = VerticalAlignment.Center;
+            // As wide as the name, not the column: the row's blank space then
+            // shows the hand, and only the text itself the I-beam.
+            name.HorizontalAlignment = HorizontalAlignment.Left;
             Ui.SetTip(name, slice.Name);
             Grid.SetColumn(name, 2);
             row.Children.Add(name);
@@ -302,14 +327,14 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             Grid.SetColumn(share, 4);
             row.Children.Add(share);
             var id = slice.Id;
-            var index = rows.Count;
-            row.PointerEntered += (_, _) => { row.Background = OnyxTheme.SurfaceHoverBrush; donut.Highlight(index); Dim(rows, id); };
-            row.PointerExited += (_, _) => { row.Background = OnyxTheme.TransparentBrush; donut.Highlight(-1); Dim(rows, null); };
+            row.PointerEntered += (_, _) => link.Show(id);
+            row.PointerExited += (_, _) => link.Show(null);
             if (!slice.Remainder)
             {
                 // A row opens its project, as its slice does. handledEventsToo:
                 // the selectable name marks a tap as handled.
                 row.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, _) => ctx.Navigate(new Route(PageKind.Project, id))), handledEventsToo: true);
+                OnyxCursor.Hand(row);
                 row.IsTabStop = true;
                 row.UseSystemFocusVisuals = true;
                 row.KeyDown += (_, e) =>
@@ -320,7 +345,8 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             }
             rows.Add(row);
         }
-        donut.Hovered += i => Dim(rows, i < 0 ? null : slices[i].Id);
+        donut.Hovered += i => link.Show(i < 0 ? null : slices[i].Id);
+        link.Add(donut, rows, slices);
 
         var layout = new StackPanel { Spacing = 20 };
         layout.Children.Add(donut);
@@ -328,6 +354,28 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         foreach (var row in rows) legend.Children.Add(row);
         layout.Children.Add(legend);
         return layout;
+    }
+
+    /// <summary>
+    /// The two rings' shared hover. A project named in one ring may sit in the
+    /// other's Others (each ranks by its own measure): then Others lights up.
+    /// </summary>
+    private sealed class RingLink
+    {
+        private readonly List<(DonutChart Donut, List<Grid> Rows, List<DonutSlice> Slices)> _rings = [];
+
+        public void Add(DonutChart donut, List<Grid> rows, List<DonutSlice> slices) => _rings.Add((donut, rows, slices));
+
+        public void Show(string? id)
+        {
+            foreach (var (donut, rows, slices) in _rings)
+            {
+                var index = id is null ? -1 : slices.FindIndex(s => s.Id == id);
+                if (id is not null && index < 0) index = slices.FindIndex(s => s.Remainder);
+                donut.Highlight(index);
+                Dim(rows, index < 0 ? null : slices[index].Id);
+            }
+        }
     }
 
     private static void Dim(List<Grid> rows, string? active)
@@ -397,6 +445,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         names.Children.Add(nameLine);
         var path = Ui.Text(project.Cwd ?? project.Id, TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
         path.Margin = new Thickness(0, 4, 0, 0);
+        path.HorizontalAlignment = HorizontalAlignment.Left;
         Ui.SetTip(path, project.Cwd ?? project.Id);
         names.Children.Add(path);
         identity.Children.Add(names);
@@ -413,18 +462,8 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         top.Children.Add(figures);
         content.Children.Add(top);
 
-        // A share bar segmented by each model's share of the project's tokens.
-        var bar = new Grid { Height = 7, CornerRadius = new CornerRadius(3.5), Background = OnyxTheme.SurfaceInsetBrush, Margin = new Thickness(0, 16, 0, 13) };
-        foreach (var (model, cell) in project.PerModel.OrderByDescending(kv => kv.Value.TotalTokens))
-        {
-            var part = project.Combined.TotalTokens > 0 ? (double)cell.TotalTokens / project.Combined.TotalTokens : 0;
-            if (part <= 0) continue;
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
-            var segment = new Border { Background = AgentTheme.ModelBrush(model) };
-            Ui.SetTip(segment, $"{Format.Model(model)} · {part * 100:0.0}%");
-            Grid.SetColumn(segment, bar.ColumnDefinitions.Count - 1);
-            bar.Children.Add(segment);
-        }
+        var bar = ModelBar(project);
+        bar.Margin = new Thickness(0, 16, 0, 13);
         content.Children.Add(bar);
 
         var stats = new Grid();
@@ -437,14 +476,112 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         left.Children.Add(Ui.Text(Plural(project.Daily.Count(d => Dates.IsDayKey(d.Date)), "active day"), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true));
         stats.Children.Add(left);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        right.Children.Add(Ui.Text("View breakdown →", TextStyle.Small, 550, OnyxTheme.AccentBrush));
+        // A link's label, not content: no text selection, so the card's hand shows over it.
+        right.Children.Add(Ui.Text("View breakdown →", TextStyle.Small, 550, OnyxTheme.AccentBrush, selectable: false));
         right.Children.Add(Menu(meta, project, isHidden, color, all, own));
         Grid.SetColumn(right, 1);
         stats.Children.Add(right);
         content.Children.Add(stats);
 
-        var card = Ui.Card(content, new Thickness(26, 22, 26, 22), hover: true);
+        var card = Ui.Card(WithColourBar(content, color.Hex), new Thickness(16, 22, 26, 22), hover: true);
         card.Margin = new Thickness(0, 0, 0, 14);
+        LinkCard(card, meta, project, isHidden, share);
+        return card;
+    }
+
+    /// <summary>
+    /// The project's colour, from the rings above, as a bar down the card's
+    /// left edge, so a project is found in both by colour.
+    /// </summary>
+    private static Grid WithColourBar(UIElement content, string hex)
+    {
+        var row = new Grid { ColumnSpacing = 18 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(OnyxTheme.Parse(hex) ?? OnyxTheme.SeriesOtherColor),
+            CornerRadius = new CornerRadius(2),
+        });
+        Grid.SetColumn((FrameworkElement)content, 1);
+        row.Children.Add(content);
+        return row;
+    }
+
+    /// <summary>
+    /// The bar under a project: each model's share of the project's tokens.
+    /// 12px since 0.22.0 (it was 7, too thin to point at a model).
+    /// </summary>
+    private static Grid ModelBar(ProjectSummary project)
+    {
+        var bar = new Grid { Height = 12, CornerRadius = new CornerRadius(6), Background = OnyxTheme.SurfaceInsetBrush };
+        foreach (var (model, cell) in project.PerModel.OrderByDescending(kv => kv.Value.TotalTokens))
+        {
+            var part = project.Combined.TotalTokens > 0 ? (double)cell.TotalTokens / project.Combined.TotalTokens : 0;
+            if (part <= 0) continue;
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
+            var segment = new Border { Background = AgentTheme.ModelBrush(model) };
+            Ui.SetTip(segment, $"{Format.Model(model)} · {part * 100:0.0}%");
+            Grid.SetColumn(segment, bar.ColumnDefinitions.Count - 1);
+            bar.Children.Add(segment);
+        }
+        return bar;
+    }
+
+    /// <summary>
+    /// A grid card: the list card's facts, stacked to fit a column of about
+    /// 250px. Logo and menu, name, spend and share, the model bar, tokens and
+    /// active days.
+    /// </summary>
+    private Border GridCard(ProviderMeta meta, ProjectSummary project, double total, bool isHidden, (string Hex, ProjectColorSource Source) color,
+        List<ProjectSummary> all, ProjectConfig own)
+    {
+        var share = total > 0 ? project.Combined.CostUsd / total * 100 : 0;
+        var stack = new StackPanel();
+        var top = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var logo = ProjectLogoView.Create(project.Name, ctx.Logos.PathFor(meta.Id, project.Name), 40);
+        logo.HorizontalAlignment = HorizontalAlignment.Left;
+        top.Children.Add(logo);
+        var menu = Menu(meta, project, isHidden, color, all, own);
+        menu.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetColumn(menu, 1);
+        top.Children.Add(menu);
+        stack.Children.Add(top);
+
+        var nameLine = new Grid { ColumnSpacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
+        nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var name = Ui.Text(project.Name, TextStyle.Body, 600);
+        Ui.SetTip(name, project.Name);
+        nameLine.Children.Add(name);
+        if (isHidden)
+        {
+            var pill = Ui.Pill("Hidden", OnyxTheme.TextDimBrush, OnyxTheme.BorderStrongBrush);
+            Grid.SetColumn(pill, 1);
+            nameLine.Children.Add(pill);
+        }
+        stack.Children.Add(nameLine);
+
+        var cost = CountUp.Apply(Ui.Text("", TextStyle.H2, 650, OnyxTheme.AccentBrush, -0.02, numeric: true), project.Combined.CostUsd, v => Format.Usd(v));
+        cost.Margin = new Thickness(0, 10, 0, 0);
+        stack.Children.Add(cost);
+        stack.Children.Add(Ui.Text($"{share:0.0}% of total", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, numeric: true));
+        var bar = ModelBar(project);
+        bar.Margin = new Thickness(0, 12, 0, 10);
+        stack.Children.Add(bar);
+        var days = project.Daily.Count(d => Dates.IsDayKey(d.Date));
+        stack.Children.Add(Ui.Text($"{Format.Tokens(project.Combined.TotalTokens)} tokens · {Plural(days, "active day")}", TextStyle.Caption, 400, OnyxTheme.TextDimBrush, numeric: true));
+
+        var card = Ui.Card(WithColourBar(stack, color.Hex), new Thickness(12, 18, 18, 16), hover: true);
+        LinkCard(card, meta, project, isHidden, share);
+        return card;
+    }
+
+    /// <summary>Everything that makes a card (list or grid) open its project, take a logo, and show it is hidden.</summary>
+    private void LinkCard(Border card, ProviderMeta meta, ProjectSummary project, bool isHidden, double share)
+    {
         if (isHidden)
         {
             // Marked by a pill and a brighter edge, never by fading: most of a
@@ -462,6 +599,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             ctx.Navigate(new Route(PageKind.Project, project.Id));
         }), handledEventsToo: true);
         card.IsTabStop = true;
+        OnyxCursor.Hand(card);
         // Without this a Border takes focus invisibly: Tab reached the card and
         // Enter opened it, but nothing showed where focus was.
         card.UseSystemFocusVisuals = true;
@@ -470,7 +608,6 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space) ctx.Navigate(new Route(PageKind.Project, project.Id));
         };
         EnableLogoDrop(card, meta, project);
-        return card;
     }
 
     private static string Plural(int count, string noun) => $"{Format.Count(count)} {noun}{(count == 1 ? "" : "s")}";
@@ -507,6 +644,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             BorderBrush = OnyxTheme.TransparentBrush,
             CornerRadius = new CornerRadius(7),
         };
+        OnyxCursor.Hand(button);
         button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Options for {project.Name}");
@@ -739,6 +877,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             HorizontalAlignment = HorizontalAlignment.Stretch,
             PlaceholderText = "Choose a project",
         };
+        OnyxCursor.Hand(picker);
         picker.Resources["ComboBoxDropDownBackground"] = OnyxTheme.PopoverBrush;
         picker.Resources["ComboBoxDropDownBorderBrush"] = OnyxTheme.BorderStrongBrush;
         foreach (var other in others.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
