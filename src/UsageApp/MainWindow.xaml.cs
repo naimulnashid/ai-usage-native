@@ -643,7 +643,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Dark or light in one click, no menu (rulebook: ui, "Top bar order",
-    /// 2026-12-17). The one icon button with a border. From "Use Windows
+    /// 2026-12-17). From "Use Windows
     /// setting" a click picks the opposite of what is shown and stops following
     /// Windows; Settings turns that back on.
     /// </summary>
@@ -678,16 +678,13 @@ public sealed partial class MainWindow : Window
     private Button SettingsButton()
     {
         var button = Ui.Button(new FontIcon { Glyph = "", FontSize = 16 }, padding: new Thickness(11, 10, 11, 10));
-        // No border: the theme toggle beside it is the one icon button with one.
-        button.BorderBrush = OnyxTheme.TransparentBrush;
-        button.Background = OnyxTheme.TransparentBrush;
-        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TransparentBrush;
-        button.Resources["ButtonBorderBrushPressed"] = OnyxTheme.TransparentBrush;
+        // Bordered like the theme button beside it (owner, 2026-12-18; the
+        // rulebook gives the theme toggle the only border).
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Settings");
         ToolTipService.SetToolTip(button, "Settings");
         var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
 
-        var login = new ToggleMenuFlyoutItem { Text = "Start at login" };
+        var login = new ToggleMenuFlyoutItem { Text = "Start at login", Icon = new FontIcon { Glyph = "\uE7F4" } };
         login.Click += (_, _) =>
         {
             try
@@ -701,14 +698,14 @@ public sealed partial class MainWindow : Window
             login.IsChecked = StartupRegistration.IsEnabled;
             SettingsChanged?.Invoke();
         };
-        var auto = new ToggleMenuFlyoutItem { Text = "Refresh when new data lands" };
+        var auto = new ToggleMenuFlyoutItem { Text = "Refresh when new data lands", Icon = new FontIcon { Glyph = "\uE895" } };
         auto.Click += (_, _) =>
         {
             _settings.AutoRefresh = auto.IsChecked;
             _settings.Save();
             SettingsChanged?.Invoke();
         };
-        var tray = new ToggleMenuFlyoutItem { Text = "Keep running in the tray when closed" };
+        var tray = new ToggleMenuFlyoutItem { Text = "Keep running in the tray when closed", Icon = new FontIcon { Glyph = "\uE8A7" } };
         tray.Click += (_, _) =>
         {
             _settings.CloseToTray = tray.IsChecked;
@@ -726,10 +723,83 @@ public sealed partial class MainWindow : Window
         flyout.Items.Add(tray);
         flyout.Items.Add(new MenuFlyoutSeparator());
 
-        // Theme has its own button in the top bar; Use Windows setting is in Settings.
-        var settings = new MenuFlyoutItem { Text = "Settings…", Icon = new FontIcon { Glyph = "\uE713" } };
-        settings.Click += async (_, _) => await ShowSettingsDialog();
-        flyout.Items.Add(settings);
+        // The options that only settings.json held, and Use Windows setting, as
+        // submenus here (owner, 2026-12-18: no dialog of their own). A menu
+        // has no number field, so each number is a short list of choices; a
+        // value set by hand in the file is listed too.
+        var theme = new MenuFlyoutSubItem { Text = "Theme", Icon = new FontIcon { Glyph = "\uE790" } };
+        foreach (var (value, label) in new[] { ("dark", "Dark"), ("light", "Light"), ("system", "Use Windows setting") })
+        {
+            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "theme" };
+            item.Click += (_, _) =>
+            {
+                _settings.Theme = value;
+                _settings.Save();
+                ApplyThemeChoice();
+                SettingsChanged?.Invoke();
+            };
+            flyout.Opening += (_, _) => item.IsChecked = _settings.Theme == value;
+            theme.Items.Add(item);
+        }
+        flyout.Items.Add(theme);
+
+        var week = new MenuFlyoutSubItem { Text = "First day of the week", Icon = new FontIcon { Glyph = "\uE787" } };
+        var boundary = new MenuFlyoutSubItem { Text = "Day boundary", Icon = new FontIcon { Glyph = "\uE909" } };
+        var idle = new MenuFlyoutSubItem { Text = "Idle cutoff", Icon = new FontIcon { Glyph = "\uE916" } };
+        var slices = new MenuFlyoutSubItem { Text = "Projects in each ring", Icon = new FontIcon { Glyph = "\uEB05" } };
+        flyout.Items.Add(week);
+        flyout.Items.Add(boundary);
+        flyout.Items.Add(idle);
+        flyout.Items.Add(slices);
+        // Rebuilt on every opening, from the file as it is then.
+        flyout.Opening += (_, _) =>
+        {
+            var now = ParseOptions.Read();
+            Fill(week, "week", [(WeekStart.Monday, "Monday"), (WeekStart.Sunday, "Sunday"), (WeekStart.Saturday, "Saturday")],
+                now.Week, day => now with { Week = day });
+
+            var pc = TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.UtcNow).TotalHours;
+            var offsets = new List<(double?, string)> { (null, $"Follow this PC's time zone ({Utc(pc)})") };
+            for (var h = -3; h <= 3; h++) offsets.Add((pc + h, Utc(pc + h)));
+            if (now.Offset is { } pinned && !offsets.Any(o => o.Item1 == pinned)) offsets.Add((pinned, Utc(pinned)));
+            Fill(boundary, "boundary", [.. offsets.OrderBy(o => o.Item1 is null ? double.MinValue : o.Item1)], now.Offset, o => now with { Offset = o });
+
+            var minutes = new List<double> { 15, 30, 45, 60, 90, 120 };
+            if (!minutes.Contains(now.Idle)) minutes.Add(now.Idle);
+            Fill(idle, "idle", [.. minutes.Order().Select(m => (m, m == 30 ? "30 minutes (default)" : $"{m:0.#} minutes"))], now.Idle, m => now with { Idle = m });
+
+            var counts = new List<int> { 5, 7, 9, 12, 15 };
+            if (!counts.Contains(now.Slices)) counts.Add(now.Slices);
+            Fill(slices, "slices", [.. counts.Order().Select(n => (n, n == AppConfigDefaults.Slices ? $"{n} (default)" : $"{n}"))], now.Slices, n => now with { Slices = n });
+        };
+
+        // Every shortcut, each doing what it says (rulebook: ui, "Keyboard":
+        // shortcuts are listed beside the item they trigger).
+        var keys = new MenuFlyoutSubItem { Text = "Keyboard shortcuts", Icon = new FontIcon { Glyph = "\uE765" } };
+        var order = Providers.All.Prepend(Providers.Combined).ToArray();
+        for (var i = 0; i < order.Length; i++)
+        {
+            var meta = order[i];
+            var agent = new MenuFlyoutItem { Text = meta.Label, KeyboardAcceleratorTextOverride = $"Alt+{i + 1}" };
+            agent.Click += (_, _) => { if (meta.Id != _state.Provider) SelectProvider(meta.Id); };
+            keys.Items.Add(agent);
+        }
+        keys.Items.Add(new MenuFlyoutSeparator());
+        var find = new MenuFlyoutItem { Text = "Search projects", KeyboardAcceleratorTextOverride = "Ctrl+F" };
+        find.Click += (_, _) =>
+        {
+            if (_route.Kind != PageKind.Projects) Navigate(new Route(PageKind.Projects));
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _page?.Search?.Focus(FocusState.Keyboard));
+        };
+        keys.Items.Add(find);
+        var back = new MenuFlyoutItem { Text = "Back", KeyboardAcceleratorTextOverride = "Alt+Left" };
+        back.Click += (_, _) => { if (_page?.Back is { } to) Navigate(to); };
+        flyout.Opening += (_, _) => back.IsEnabled = _page?.Back is not null;
+        keys.Items.Add(back);
+        var reread = new MenuFlyoutItem { Text = "Refresh", KeyboardAcceleratorTextOverride = "F5" };
+        reread.Click += (_, _) => _ = _state.RefreshAsync(_state.Provider);
+        keys.Items.Add(reread);
+        flyout.Items.Add(keys);
         flyout.Items.Add(new MenuFlyoutSeparator());
 
         // The zoom keys, findable. The shortcut text is shown, not bound: the
@@ -738,7 +808,7 @@ public sealed partial class MainWindow : Window
         zoomIn.Click += (_, _) => Zoom.In();
         var zoomOut = new MenuFlyoutItem { Text = "Zoom out", KeyboardAcceleratorTextOverride = "Ctrl+Minus", Icon = new FontIcon { Glyph = "\uE71F" } };
         zoomOut.Click += (_, _) => Zoom.Out();
-        var zoomReset = new MenuFlyoutItem { KeyboardAcceleratorTextOverride = "Ctrl+0" };
+        var zoomReset = new MenuFlyoutItem { KeyboardAcceleratorTextOverride = "Ctrl+0", Icon = new FontIcon { Glyph = "\uE71E" } };
         zoomReset.Click += (_, _) => Zoom.Reset();
         flyout.Opening += (_, _) => zoomReset.Text = $"Reset zoom ({Zoom.Label})";
         flyout.Items.Add(zoomIn);
@@ -764,9 +834,58 @@ public sealed partial class MainWindow : Window
         return button;
     }
 
-    private Task ShowSettingsDialog() => SettingsDialog.ShowAsync(this, _settings,
-        () => { ApplyThemeChoice(); SettingsChanged?.Invoke(); },
-        () => _ = _state.RefreshAsync(ProviderId.Combined));
+    /// <summary>The four parse options in settings.json, as the menu shows them. A null offset follows this PC.</summary>
+    private sealed record ParseOptions(double? Offset, WeekStart Week, double Idle, int Slices)
+    {
+        public static ParseOptions Read()
+        {
+            var s = UsageCore.Config.AppConfig.LoadSettings();
+            return new(UsageCore.Config.AppConfig.PinsUtcOffset() ? s.LocalUtcOffsetHours : null, s.WeekStartsOn, s.MaxIdleGapMinutes, s.ProjectDonutSlices);
+        }
+    }
+
+    private static class AppConfigDefaults
+    {
+        public const int Slices = UsageCore.Config.AppConfig.DefaultProjectDonutSlices;
+    }
+
+    private static string Utc(double hours)
+    {
+        var sign = hours < 0 ? "-" : "+";
+        var span = TimeSpan.FromHours(Math.Abs(hours));
+        return $"UTC{sign}{(int)span.TotalHours:00}:{span.Minutes:00}";
+    }
+
+    /// <summary>
+    /// A submenu of choices, the current one checked. A choice writes
+    /// settings.json (every other key kept) and re-reads every agent: all
+    /// four values reach the page through the parse.
+    /// </summary>
+    private void Fill<T>(MenuFlyoutSubItem menu, string group, (T Value, string Label)[] choices, T current, Func<T, ParseOptions> with)
+    {
+        menu.Items.Clear();
+        foreach (var (value, label) in choices)
+        {
+            var item = new RadioMenuFlyoutItem { Text = label, GroupName = group, IsChecked = EqualityComparer<T>.Default.Equals(value, current) };
+            item.Click += (_, _) =>
+            {
+                if (EqualityComparer<T>.Default.Equals(value, current)) return;
+                var next = with(value);
+                try
+                {
+                    UsageCore.Config.AppConfig.SaveSettings(next.Offset, next.Week, next.Idle, next.Slices);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                {
+                    _ = Shell.ShowMessage(this, "Settings were not saved", ex.Message);
+                    return;
+                }
+                _ = _state.RefreshAsync(ProviderId.Combined);
+            };
+            menu.Items.Add(item);
+        }
+        Ui.MenuItems(menu.Items);
+    }
 
     /// <summary>Raised when a setting the tray process also goes by was changed here.</summary>
     public event Action? SettingsChanged;

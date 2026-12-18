@@ -205,7 +205,7 @@ the `config\` files are yours to edit:
 
 | File | What |
 |---|---|
-| `config\settings.json` (also set from **Settings…**) | `localUtcOffsetHours`, `weekStartsOn` (`monday`/`sunday`/`saturday`), `maxIdleGapMinutes`, `projectDonutSlices` (projects named in each of the Projects page's donuts and legends before Others; default 9) |
+| `config\settings.json` (also set from the **Settings** menu) | `localUtcOffsetHours`, `weekStartsOn` (`monday`/`sunday`/`saturday`), `maxIdleGapMinutes`, `projectDonutSlices` (projects named in each of the Projects page's donuts and legends before Others; default 9) |
 | `config\projects.json`, `config\codex-projects.json`, `config\antigravity-projects.json` | `merge` a renamed folder's history into its new name; `displayNames` |
 | `config\pricing.json`, `config\codex-pricing.json`, `config\antigravity-pricing.json` | a rate card that replaces the built-in one |
 | `model-settings.json`, `codex-model-settings.json`, `antigravity-model-settings.json` | prices, colours and names set in the Model prices table, and its row order |
@@ -239,8 +239,9 @@ Antigravity reads no such variable, so the app has its own:
   map's full history to the page it was opened from.
 - **Projects page**: filter the list by name or folder (**Ctrl+F** or **/**
   jumps to the box; a click elsewhere lets go of it), sort it by spend, tokens,
-  runtime, active days or name, and show it as a **List** or a **Grid** (the
-  choice is remembered). Pointing at a project in either ring lights it up in
+  runtime, active days or name, and show it as a **List** or a **Grid** of four
+  a row (the choice is remembered). Each card is washed with its project's
+  ring colour. Pointing at a project in either ring lights it up in
   both. A project's
   name opens it wherever it appears: the overview's Largest project, and the
   Longest chat and Peak tokens cards.
@@ -293,13 +294,13 @@ Antigravity reads no such variable, so the app has its own:
 - **Daily spend by project**, after By day of week on the overview: spend stacked
   by project over the last 30 days, the last 90, or every day on record.
 - **Theme**: the sun or moon button beside Settings switches between dark (the
-  default) and light in one click; **Settings → Settings…** can follow the
+  default) and light in one click; **Settings → Theme** can follow the
   Windows setting instead.
-- **Settings…** (in the Settings menu) changes the first day of the week, the
-  day boundary (or follows this PC's time zone), the idle cutoff and how many
-  projects each ring names, and lists the keyboard shortcuts. It writes
-  `config\settings.json`, keeping everything else in that file, and re-reads
-  the transcripts.
+- **The Settings menu** also sets the **First day of the week**, the **Day
+  boundary** (or follows this PC's time zone), the **Idle cutoff** and how many
+  **Projects in each ring** are named, and lists the **Keyboard shortcuts**,
+  each beside what it does. A choice writes `config\settings.json`, keeping
+  everything else in that file, and re-reads the transcripts.
 - **Model prices**, the last panel on the overview, lists
   each model's rate. **Set price** (or **Edit**) gives a model the rate card
   does not know yet a price of its own: it wins over the card, and every figure

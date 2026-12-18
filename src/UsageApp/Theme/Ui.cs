@@ -393,22 +393,24 @@ public static class Ui
     /// </summary>
     public static MenuFlyout Menu(MenuFlyout flyout)
     {
-        static void Style(IList<MenuFlyoutItemBase> items)
-        {
-            foreach (var item in items)
-            {
-                // Toggle and radio items read the Toggle keys; a submenu its own.
-                foreach (var kind in new[] { "MenuFlyoutItem", "ToggleMenuFlyoutItem", "MenuFlyoutSubItem" })
-                {
-                    item.Resources[$"{kind}BackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-                    item.Resources[$"{kind}BackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
-                }
-                item.Resources["MenuFlyoutSubItemBackgroundSubMenuOpened"] = OnyxTheme.SurfaceHoverBrush;
-                if (item is MenuFlyoutSubItem sub) Style(sub.Items);
-            }
-        }
-        Style(flyout.Items);
+        MenuItems(flyout.Items);
         return flyout;
+    }
+
+    /// <summary>The same fills for items added later (a submenu rebuilt on each opening).</summary>
+    public static void MenuItems(IList<MenuFlyoutItemBase> items)
+    {
+        foreach (var item in items)
+        {
+            // Toggle and radio items read the Toggle keys; a submenu its own.
+            foreach (var kind in new[] { "MenuFlyoutItem", "ToggleMenuFlyoutItem", "MenuFlyoutSubItem" })
+            {
+                item.Resources[$"{kind}BackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+                item.Resources[$"{kind}BackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+            }
+            item.Resources["MenuFlyoutSubItemBackgroundSubMenuOpened"] = OnyxTheme.SurfaceHoverBrush;
+            if (item is MenuFlyoutSubItem sub) MenuItems(sub.Items);
+        }
     }
 
     /// <summary>A text link in the accent colour, like "← All projects".</summary>

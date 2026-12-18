@@ -158,8 +158,10 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
                     || (p.Cwd ?? p.Id).Contains(query, StringComparison.OrdinalIgnoreCase));
             var ordered = Sorted(shown, _sort).ToList();
             // List or Grid (as the siblings' Table | Grid): the same cards'
-            // facts, the grid's smaller, auto-fitting as theirs do.
-            Panel host = grid ? FitGrid.AutoFit(250, 14) : new StackPanel();
+            // facts, the grid's smaller.
+            // Four a row, as the score cards are (owner, 2026-12-18), stepping
+            // down only where four would not fit.
+            Panel host = grid ? new FitGrid(width => width > 900 ? 4 : width > 450 ? 2 : 1) { Gap = 14 } : new StackPanel();
             if (grid) host.Margin = new Thickness(0, 0, 0, 14);
             for (var i = 0; i < ordered.Count; i++)
             {
@@ -483,29 +485,28 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         stats.Children.Add(right);
         content.Children.Add(stats);
 
-        var card = Ui.Card(WithColourBar(content, color.Hex), new Thickness(16, 22, 26, 22), hover: true);
+        var card = Ui.Card(content, new Thickness(26, 22, 26, 22), hover: true);
+        card.Background = Tint(color.Hex);
         card.Margin = new Thickness(0, 0, 0, 14);
         LinkCard(card, meta, project, isHidden, share);
         return card;
     }
 
     /// <summary>
-    /// The project's colour, from the rings above, as a bar down the card's
-    /// left edge, so a project is found in both by colour.
+    /// The card's surface with a little of the project's colour in it (the
+    /// owner's pick over a bar down the edge, 2026-12-18): enough to match a
+    /// card to its ring, little enough that every text colour keeps
+    /// its contrast (measured against the mixed colour, not the surface).
     /// </summary>
-    private static Grid WithColourBar(UIElement content, string hex)
+    private static SolidColorBrush Tint(string hex)
     {
-        var row = new Grid { ColumnSpacing = 18 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.Children.Add(new Border
-        {
-            Background = new SolidColorBrush(OnyxTheme.Parse(hex) ?? OnyxTheme.SeriesOtherColor),
-            CornerRadius = new CornerRadius(2),
-        });
-        Grid.SetColumn((FrameworkElement)content, 1);
-        row.Children.Add(content);
-        return row;
+        var c = OnyxTheme.Parse(hex) ?? OnyxTheme.SeriesOtherColor;
+        var b = OnyxTheme.SurfaceBrush.Color;
+        // The most that keeps faint text at 4.5:1 for the brightest colour
+        // ProjectColors allows (measured 2026-12-18: 4.55 dark, 5.2 light).
+        var a = OnyxTheme.IsLight ? 0.08 : 0.06;
+        byte Mix(byte from, byte to) => (byte)Math.Round(from + (to - from) * a);
+        return new SolidColorBrush(Windows.UI.Color.FromArgb(255, Mix(b.R, c.R), Mix(b.G, c.G), Mix(b.B, c.B)));
     }
 
     /// <summary>
@@ -574,7 +575,8 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         var days = project.Daily.Count(d => Dates.IsDayKey(d.Date));
         stack.Children.Add(Ui.Text($"{Format.Tokens(project.Combined.TotalTokens)} tokens · {Plural(days, "active day")}", TextStyle.Caption, 400, OnyxTheme.TextDimBrush, numeric: true));
 
-        var card = Ui.Card(WithColourBar(stack, color.Hex), new Thickness(12, 18, 18, 16), hover: true);
+        var card = Ui.Card(stack, new Thickness(18, 18, 18, 16), hover: true);
+        card.Background = Tint(color.Hex);
         LinkCard(card, meta, project, isHidden, share);
         return card;
     }

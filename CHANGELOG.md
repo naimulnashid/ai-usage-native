@@ -3,6 +3,17 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.23.0 - 2026-12-18
+
+- **Settings in the menu.** The Settings window is gone: the first day of
+  the week, the day boundary, the idle cutoff, how many projects each ring
+  names, the theme (Windows setting included) and the keyboard shortcuts are
+  submenus of the Settings menu. Every item in it has an icon.
+- **Project cards in their colour.** Each project card is washed with its
+  ring colour instead of a bar down its edge, in both views.
+- **Four a row.** The Projects grid holds four projects a row.
+- **The Settings button has a border**, like the theme button beside it.
+
 ## 0.22.0 - 2026-12-18
 
 - **Theme in one click.** A sun or moon button beside Settings switches
