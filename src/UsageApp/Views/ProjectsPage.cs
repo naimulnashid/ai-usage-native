@@ -137,6 +137,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         filter.Resources["TextControlPlaceholderForegroundPointerOver"] = OnyxTheme.TextFaintBrush;
         filter.Resources["TextControlPlaceholderForegroundFocused"] = OnyxTheme.TextFaintBrush;
         filter.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
+        filter.SelectionHighlightColor = OnyxTheme.AccentBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, "Filter projects by name or folder");
         _search = filter;
         var sort = RangePicker.Menu();

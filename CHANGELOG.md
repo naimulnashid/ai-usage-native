@@ -3,6 +3,14 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.24.0 - 2026-12-18
+
+- **Opens on All agents.** The window starts on the combined view.
+- **Type your own values.** Day boundary is this PC's time zone or **Set
+  manually…**, where you type the offset; Idle cutoff and Projects in each
+  ring keep their presets and add **Custom…**. A typed value then shows in
+  its list.
+
 ## 0.23.0 - 2026-12-18
 
 - **Settings in the menu.** The Settings window is gone: the first day of

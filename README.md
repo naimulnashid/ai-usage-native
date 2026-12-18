@@ -232,7 +232,7 @@ Antigravity reads no such variable, so the app has its own:
 
 ## Usage
 
-- **Sidebar**: switch between All agents, Claude Code, Codex and Antigravity. **Top bar**: Overview and
+- **Sidebar**: switch between All agents (where the window opens), Claude Code, Codex and Antigravity. **Top bar**: Overview and
   Projects (a project's page names it there too), Refresh (or F5), the theme
   button and Settings. **Alt+1** to **Alt+4** switch agents. **Backspace** or
   **Alt+Left** goes back from a project's page to Projects, and from the heat
@@ -297,8 +297,9 @@ Antigravity reads no such variable, so the app has its own:
   default) and light in one click; **Settings → Theme** can follow the
   Windows setting instead.
 - **The Settings menu** also sets the **First day of the week**, the **Day
-  boundary** (or follows this PC's time zone), the **Idle cutoff** and how many
-  **Projects in each ring** are named, and lists the **Keyboard shortcuts**,
+  boundary** (this PC's time zone, or **Set manually…** to type an offset), the
+  **Idle cutoff** and how many **Projects in each ring** are named (a preset, or
+  **Custom…** to type a number), and lists the **Keyboard shortcuts**,
   each beside what it does. A choice writes `config\settings.json`, keeping
   everything else in that file, and re-reads the transcripts.
 - **Model prices**, the last panel on the overview, lists

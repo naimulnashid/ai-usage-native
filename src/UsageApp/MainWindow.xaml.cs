@@ -751,7 +751,9 @@ public sealed partial class MainWindow : Window
         flyout.Items.Add(boundary);
         flyout.Items.Add(idle);
         flyout.Items.Add(slices);
-        // Rebuilt on every opening, from the file as it is then.
+        // Rebuilt on every opening, from the file as it is then. Each number
+        // has its presets and a typed value of its own (owner, 2026-12-18):
+        // "Set manually…" / "Custom…" open a small editor under this button.
         flyout.Opening += (_, _) =>
         {
             var now = ParseOptions.Read();
@@ -760,17 +762,22 @@ public sealed partial class MainWindow : Window
 
             var pc = TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.UtcNow).TotalHours;
             var offsets = new List<(double?, string)> { (null, $"Follow this PC's time zone ({Utc(pc)})") };
-            for (var h = -3; h <= 3; h++) offsets.Add((pc + h, Utc(pc + h)));
-            if (now.Offset is { } pinned && !offsets.Any(o => o.Item1 == pinned)) offsets.Add((pinned, Utc(pinned)));
-            Fill(boundary, "boundary", [.. offsets.OrderBy(o => o.Item1 is null ? double.MinValue : o.Item1)], now.Offset, o => now with { Offset = o });
+            if (now.Offset is { } pinned) offsets.Add((pinned, $"{Utc(pinned)} (set manually)"));
+            Fill(boundary, "boundary", [.. offsets], now.Offset, o => now with { Offset = o },
+                ("Set manually…", () => AskNumber(button, "Day boundary", "Hours from UTC", now.Offset ?? pc, -12, 14, 0.25, Utc,
+                    v => SaveParse(now with { Offset = v }))));
 
             var minutes = new List<double> { 15, 30, 45, 60, 90, 120 };
             if (!minutes.Contains(now.Idle)) minutes.Add(now.Idle);
-            Fill(idle, "idle", [.. minutes.Order().Select(m => (m, m == 30 ? "30 minutes (default)" : $"{m:0.#} minutes"))], now.Idle, m => now with { Idle = m });
+            Fill(idle, "idle", [.. minutes.Order().Select(m => (m, m == 30 ? "30 minutes (default)" : $"{m:0.#} minutes"))], now.Idle, m => now with { Idle = m },
+                ("Custom…", () => AskNumber(button, "Idle cutoff", "Minutes", now.Idle, 1, 600, 5, v => $"{v:0.#} minutes",
+                    v => SaveParse(now with { Idle = v }))));
 
             var counts = new List<int> { 5, 7, 9, 12, 15 };
             if (!counts.Contains(now.Slices)) counts.Add(now.Slices);
-            Fill(slices, "slices", [.. counts.Order().Select(n => (n, n == AppConfigDefaults.Slices ? $"{n} (default)" : $"{n}"))], now.Slices, n => now with { Slices = n });
+            Fill(slices, "slices", [.. counts.Order().Select(n => (n, n == AppConfigDefaults.Slices ? $"{n} (default)" : $"{n}"))], now.Slices, n => now with { Slices = n },
+                ("Custom…", () => AskNumber(button, "Projects in each ring", "Projects named before Others", now.Slices, 1, 50, 1, v => $"{v:0} projects",
+                    v => SaveParse(now with { Slices = (int)Math.Round(v) }))));
         };
 
         // Every shortcut, each doing what it says (rulebook: ui, "Keyboard":
@@ -857,11 +864,11 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A submenu of choices, the current one checked. A choice writes
-    /// settings.json (every other key kept) and re-reads every agent: all
-    /// four values reach the page through the parse.
+    /// A submenu of choices, the current one checked, and optionally a last
+    /// item that opens an editor for a value of one's own.
     /// </summary>
-    private void Fill<T>(MenuFlyoutSubItem menu, string group, (T Value, string Label)[] choices, T current, Func<T, ParseOptions> with)
+    private void Fill<T>(MenuFlyoutSubItem menu, string group, (T Value, string Label)[] choices, T current, Func<T, ParseOptions> with,
+        (string Label, Action Open)? custom = null)
     {
         menu.Items.Clear();
         foreach (var (value, label) in choices)
@@ -869,22 +876,127 @@ public sealed partial class MainWindow : Window
             var item = new RadioMenuFlyoutItem { Text = label, GroupName = group, IsChecked = EqualityComparer<T>.Default.Equals(value, current) };
             item.Click += (_, _) =>
             {
-                if (EqualityComparer<T>.Default.Equals(value, current)) return;
-                var next = with(value);
-                try
-                {
-                    UsageCore.Config.AppConfig.SaveSettings(next.Offset, next.Week, next.Idle, next.Slices);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-                {
-                    _ = Shell.ShowMessage(this, "Settings were not saved", ex.Message);
-                    return;
-                }
-                _ = _state.RefreshAsync(ProviderId.Combined);
+                if (!EqualityComparer<T>.Default.Equals(value, current)) SaveParse(with(value));
             };
             menu.Items.Add(item);
         }
+        if (custom is { } own)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+            var item = new MenuFlyoutItem { Text = own.Label, Icon = new FontIcon { Glyph = "\uE70F" } };
+            item.Click += (_, _) => own.Open();
+            menu.Items.Add(item);
+        }
         Ui.MenuItems(menu.Items);
+    }
+
+    /// <summary>
+    /// Writes the four parse options (settings.json keeps every other key) and
+    /// re-reads every agent: all four reach the page through the parse.
+    /// </summary>
+    private void SaveParse(ParseOptions next)
+    {
+        try
+        {
+            UsageCore.Config.AppConfig.SaveSettings(next.Offset, next.Week, next.Idle, next.Slices);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _ = Shell.ShowMessage(this, "Settings were not saved", ex.Message);
+            return;
+        }
+        _ = _state.RefreshAsync(ProviderId.Combined);
+    }
+
+    /// <summary>
+    /// A small editor under the Settings button for a typed value: a number
+    /// box, what it will mean ("UTC+05:30"), Save and Cancel. Enter saves,
+    /// Escape closes; a click outside closes it only while nothing is changed
+    /// (rulebook: ui, "Dialogs").
+    /// </summary>
+    private static void AskNumber(FrameworkElement anchor, string title, string label, double value, double min, double max, double step,
+        Func<double, string> describe, Action<double> save)
+    {
+        var flyout = new Flyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+        var root = new StackPanel { Spacing = 10, Width = 300 };
+        root.Children.Add(Ui.Text(title, TextStyle.Small, 600, selectable: false));
+        var box = new NumberBox
+        {
+            Header = Ui.Text(label, TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, selectable: false),
+            Value = value,
+            Minimum = min,
+            Maximum = max,
+            SmallChange = step,
+            LargeChange = step * 4,
+            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline,
+            ValidationMode = NumberBoxValidationMode.InvalidInputOverwritten,
+            FontFamily = OnyxFonts.Sans,
+            FontSize = OnyxText.Size(TextStyle.Small),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, title);
+        // The agent's accent, not Windows' own, on the focus line and the selection.
+        box.SelectionHighlightColor = OnyxTheme.AccentBrush;
+        box.Resources["TextControlBorderBrushFocused"] = OnyxTheme.AccentBrush;
+        box.Resources["TextControlBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
+        root.Children.Add(box);
+        var meaning = Ui.Text(describe(value), TextStyle.Small, 500, OnyxTheme.TextDimBrush, numeric: true, selectable: false);
+        root.Children.Add(meaning);
+
+        double Current()
+        {
+            // The typed text counts before the box commits it: NumberBox.Text
+            // and Value change only when focus leaves the field, so Enter (or
+            // anything that keeps focus there) would have saved the old value.
+            var inner = FindTextBox(box);
+            var text = (inner?.Text ?? box.Text ?? "").Trim();
+            var v = double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var typed) ? typed : box.Value;
+            return double.IsFinite(v) ? Math.Clamp(Math.Round(v / step) * step, min, max) : value;
+        }
+        box.ValueChanged += (_, _) => meaning.Text = describe(Current());
+        box.Loaded += (_, _) =>
+        {
+            if (FindTextBox(box) is { } inner) inner.TextChanged += (_, _) => meaning.Text = describe(Current());
+        };
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        var cancel = Ui.Button("Cancel", padding: new Thickness(14, 6, 14, 6));
+        var ok = Ui.Button("Save", primary: true, padding: new Thickness(14, 6, 14, 6));
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(ok);
+        root.Children.Add(buttons);
+        flyout.Content = root;
+
+        var saved = false;
+        void Save()
+        {
+            var v = Current();
+            saved = true;
+            flyout.Hide();
+            if (v != value) save(v);
+        }
+        ok.Click += (_, _) => Save();
+        cancel.Click += (_, _) => { saved = true; flyout.Hide(); };
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            Save();
+        };
+        // An outside click closes it only while the value is unchanged.
+        flyout.Closing += (_, e) => { if (!saved && Current() != value) e.Cancel = true; };
+        flyout.Opened += (_, _) => { box.Focus(FocusState.Keyboard); };
+        flyout.ShowAt(anchor);
+    }
+
+    private static TextBox? FindTextBox(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is TextBox text) return text;
+            if (FindTextBox(child) is { } found) return found;
+        }
+        return null;
     }
 
     /// <summary>Raised when a setting the tray process also goes by was changed here.</summary>

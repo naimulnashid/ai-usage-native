@@ -44,9 +44,19 @@ public sealed class AppState
     private readonly Dictionary<ProviderId, Task> _inFlight = [];
     private readonly HashSet<ProviderId> _again = [];
 
-    public AppState(DispatcherQueue ui) => _ui = ui;
+    /// <param name="start">
+    /// The agent shown first. The window opens on All agents (owner,
+    /// 2026-12-18); the tray keeps the default, since it never shows the
+    /// combined view. Set here rather than through SelectProvider, which would
+    /// ask for a second read of every agent while the first is running.
+    /// </param>
+    public AppState(DispatcherQueue ui, ProviderId start = ProviderId.Claude)
+    {
+        _ui = ui;
+        Provider = start;
+    }
 
-    public ProviderId Provider { get; private set; } = ProviderId.Claude;
+    public ProviderId Provider { get; private set; }
 
     public ProviderMeta Meta => Providers.Get(Provider);
 

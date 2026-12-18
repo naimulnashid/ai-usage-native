@@ -60,7 +60,7 @@ public partial class App : Application
     {
         _ui = DispatcherQueue.GetForCurrentThread();
         _settings = UiSettings.Load();
-        _state = new AppState(_ui);
+        _state = new AppState(_ui, ProviderId.Combined);
         _logos = new LogoStore(_ui);
         _window = new MainWindow(_state, _logos, _settings, QuitAll);
         _window.SettingsChanged += () => TrayLink.Send("settings");
