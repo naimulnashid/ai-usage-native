@@ -6,7 +6,7 @@
   nobody's usage. Colours, rates and rules (model shades, spike threshold,
   heat ramps, top-eight-plus-Other, top-nine-plus-Others) follow the app's
   own src/UsageCore/View/ModelColors.cs, Providers.cs, Pricing/*.json and
-  src/UsageApp/Charts/*.cs.
+  src/UsageApp/Charting/*.cs.
 */
 
 /* ------------------------------------------------------------------ theme */
@@ -95,7 +95,7 @@ const PROJECT_COLORS = ['#3B82F6', '#D946EF', '#0D9488', '#D97706', '#8B5CF6', '
 */
 const AGENTS = {
   claude: {
-    label: 'Claude Code', costLabel: 'Total estimated spend', noun: 'messages', Noun: 'Messages', sub: 'subagent',
+    label: 'Claude Code', accent: { dark: '#D97757', light: '#BA4D2A' }, costLabel: 'Total estimated spend', noun: 'messages', Noun: 'Messages', sub: 'subagent',
     writes: true, preview: 'claude-preview-1',
     seed: 20261014,
     models: [
@@ -117,7 +117,7 @@ const AGENTS = {
     scale: 1,
   },
   codex: {
-    label: 'Codex', costLabel: 'Total estimated spend', noun: 'requests', Noun: 'Requests', sub: 'auto-review',
+    label: 'Codex', accent: { dark: '#10A37F', light: '#0C7F63' }, costLabel: 'Total estimated spend', noun: 'requests', Noun: 'Requests', sub: 'auto-review',
     writes: false, preview: 'gpt-preview-1',
     longNote: 'On GPT-5.6 Sol and GPT-6.1 Sol, a request whose prompt is over 272K tokens is billed at 2x input and cache and 1.5x output, for the whole request.',
     seed: 20261015,
@@ -138,7 +138,7 @@ const AGENTS = {
     scale: 0.55,
   },
   antigravity: {
-    label: 'Antigravity', costLabel: 'Total estimated spend', noun: 'requests', Noun: 'Requests', sub: 'subagent',
+    label: 'Antigravity', accent: { dark: '#4285F4', light: '#1A57BC' }, costLabel: 'Total estimated spend', noun: 'requests', Noun: 'Requests', sub: 'subagent',
     writes: false, preview: 'gemini-preview-1',
     longNote: 'On Gemini 3.1 Pro, a request whose prompt is over 200K tokens is billed at 2x input and cache and 1.5x output, for the whole request.',
     seed: 20261016,
@@ -194,7 +194,7 @@ function build(key) {
   for (let i = 0; i < DAYS; i++) {
     const date = new Date(END.getTime() - (DAYS - 1 - i) * DAY_MS);
     const p = 0.12 + 0.55 * (i / DAYS);
-    const day = { date, combined: cell(), perModel: cfg.models.map(() => cell()), projects: new Map() };
+    const day = { date, combined: cell(), perModel: cfg.models.map(() => cell()), projects: new Map(), runtimeByHour: new Array(24).fill(0) };
     // The last few days are always active, so today has a figure for the tray.
     if (rnd() < p || i >= DAYS - 3) {
       let msgs = (8 + rnd() * 55) * cfg.scale * (rnd() < 0.08 ? 2.6 : 1);
@@ -245,6 +245,8 @@ function build(key) {
       hours[peak] += day.combined.msgs * 0.4;
       hours[(peak + 1) % 24] += day.combined.msgs * 0.3;
       hours[(peak + 23) % 24] += day.combined.msgs * 0.3;
+      // The day's runtime around its peak hour; the shares add up to 1.
+      [0.1, 0.15, 0.2, 0.25, 0.2, 0.1].forEach((share, k) => { day.runtimeByHour[(peak + 21 + k) % 24] += day.combined.runtime * share; });
     }
     days.push(day);
   }
@@ -510,8 +512,8 @@ function drawHeat(d, measure = 'spend') {
   const thisWeek = sum(n - 7, n), prevWeek = sum(n - 14, n - 7);
   const change = prevWeek > 0 ? (thisWeek - prevWeek) / prevWeek : 0;
   const expanded = heatExpanded[measure];
-  // More tokens is not money: the token map's trend is neutral, as in the app.
-  const trend = byTokens ? '' : change >= 0 ? 'up' : 'down';
+  // Green for more and red for less, in both measures, as in the app: more means more work done.
+  const trend = change > 0 ? 'up' : change < 0 ? 'down' : '';
   if (!expanded) {
     html = `<div class="hm-top"><b class="${trend}">${change >= 0 ? '↑' : '↓'} ${Math.abs(change * 100).toFixed(0)}%</b> vs previous 7 days</div>`
       + strip(lastMon - 25 * 7 * DAY_MS, '');
@@ -535,17 +537,9 @@ function drawHeat(d, measure = 'spend') {
   el.querySelector('.mini-btn').addEventListener('click', () => { heatExpanded[measure] = !expanded; drawHeat(d, measure); });
 }
 
-let projRange = '30';
-function drawProjects(d) {
+/** Stacked areas over days, the first series at the bottom: Daily spend by project and by agent. */
+function stackedAreas(id, days, series, label) {
   const W = 1000, H = 280, L = 52, R = 10, T = 10, B = 26;
-  const days = projRange === 'all' ? d.days : d.days.slice(-Number(projRange));
-  // The top eight over the days shown get a band; the rest are summed into Other.
-  const inRange = d.projects.map((p) => ({ p, cost: days.reduce((s, x) => s + (x.projects.get(p.name) ?? 0), 0) }))
-    .filter((x) => x.cost > 0).sort((a, b) => b.cost - a.cost);
-  const top = inRange.slice(0, 8);
-  const rest = inRange.slice(8);
-  const series = top.map(({ p }) => ({ name: p.name, color: p.color, vals: days.map((x) => x.projects.get(p.name) ?? 0) }));
-  if (rest.length) series.push({ name: 'Others', color: 'var(--series-other)', vals: days.map((x) => rest.reduce((s, r) => s + (x.projects.get(r.p.name) ?? 0), 0)) });
   const totals = days.map((_, i) => series.reduce((s, se) => s + se.vals[i], 0));
   const ticks = niceTicks(Math.max(...totals));
   const x = (i) => L + ((W - L - R) * i) / Math.max(1, days.length - 1);
@@ -564,12 +558,88 @@ function drawProjects(d) {
       + `<path d="${line}" fill="none" stroke="${series[k].color}" stroke-width="1.4" class="fade"/>`;
   }
   const every = days.length > 120 ? 30 : days.length > 40 ? 14 : 4;
-  document.getElementById('v-proj').innerHTML =
-    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily spend stacked by project">
+  document.getElementById(id).innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
       ${yAxis(ticks, L, W - R, y, (v) => '$' + v.toFixed(v % 1 ? 1 : 0))}${layers}${xDates(days, x, H - 6, every)}
       ${hitStrips(days, x, T, H - B - T, (dd, i) => `<b>${fmtDayLong(dd.date)}</b>` + series.map((se) => [se, se.vals[i]]).filter(([, v]) => v > 0)
         .sort((a, b) => b[1] - a[1]).map(([se, v]) => tipRow(se.color, se.name, usd(v))).join('') || 'No usage')}
     </svg>`;
+}
+
+let agentRange = '30';
+/** All agents' own chart, so it is the same whichever agent the gallery shows. */
+function drawAgents() {
+  const start = Math.max(...Object.values(DATA).map((d) => d.all.length)) - (agentRange === 'all' ? DAYS : Number(agentRange));
+  const days = DATA.claude.all.slice(Math.max(0, start));
+  const series = Object.entries(DATA).map(([key, d]) => ({
+    key, name: d.cfg.label, color: d.cfg.accent[isLight() ? 'light' : 'dark'], vals: d.all.slice(Math.max(0, start)).map((x) => x.combined.cost),
+  })).sort((a, b) => b.vals.reduce((s, v) => s + v, 0) - a.vals.reduce((s, v) => s + v, 0));
+  stackedAreas('v-agents', days, series, 'Daily spend stacked by agent');
+  // Each agent's own mark, as the switch at the top draws it.
+  const mark = (key) => document.querySelector(`#agent-seg [data-agent="${key}"] .seg-mark`).outerHTML;
+  document.getElementById('v-agents-legend').innerHTML = series.map((se) =>
+    `<span><i style="background:${se.color}"></i>${mark(se.key)}${esc(se.name)}</span>`).join('');
+}
+
+/** An average, never a total: seven weekdays or six blocks of the day (Onyx's WeekdayChart and TimeOfDayChart). */
+function averageColumns(id, columns, label) {
+  const W = 500, H = 280, L = 52, R = 6, T = 10, B = 26;
+  const ticks = hourTicks(Math.max(...columns.map((c) => c.average)));
+  const y = (v) => H - B - ((H - B - T) * v) / ticks[ticks.length - 1];
+  const slot = (W - L - R) / columns.length;
+  const bw = Math.min(56, slot * 0.78);
+  document.getElementById(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
+    ${yAxis(ticks, L, W - R, y, (v) => (v ? duration(v).replace(/ 0m$/, '') : '0'))}
+    ${columns.map((c, i) => {
+      const x = L + slot * i;
+      const tip = `<b>${esc(c.title)}</b><span style="color:var(--accent-bright);font-weight:650;font-size:15px">${duration(c.average)}</span> average${tipLine('Total', duration(c.total))}<div>From ${c.days} days</div>`;
+      return (c.average > 0 ? `<path class="draw" style="animation-delay:${i * 40}ms" fill="var(--accent)" d="${roundedTop(x + (slot - bw) / 2, y(c.average), bw, y(0) - y(c.average))}"/>` : '')
+        + `<text x="${x + slot / 2}" y="${H - 6}" text-anchor="middle">${c.label}</text>`
+        + `<rect x="${x}" y="${T}" width="${slot}" height="${H - B - T}" fill="transparent" data-tip="${esc(tip)}"/>`;
+    }).join('')}
+  </svg>`;
+}
+
+/** Ticks on whole minutes, so an axis never reads 37m 30s. */
+function hourTicks(max) {
+  const step = [300, 600, 900, 1200, 1800, 3600, 5400, 7200, 10800, 14400, 21600].find((s) => s * 4 >= max) ?? Math.ceil(max / 4 / 3600) * 3600;
+  return [0, 1, 2, 3, 4].map((i) => i * step);
+}
+
+const tipLine = (label, value) => `<div class="row" style="margin-top:4px">${label} <span style="margin-left:auto;padding-left:12px">${value}</span></div>`;
+
+/** A column with its top corners rounded, as the app's are. */
+function roundedTop(x, y, w, h, r = 5) {
+  const q = Math.min(r, h, w / 2);
+  return `M${x},${y + h}V${y + q}Q${x},${y} ${x + q},${y}H${x + w - q}Q${x + w},${y} ${x + w},${y + q}V${y + h}Z`;
+}
+
+function drawRhythm(d) {
+  const days = d.days.slice(-30);
+  const sum = (list, of) => list.reduce((s, x) => s + of(x), 0);
+  // Monday first, as the heat map above.
+  averageColumns('v-weekday', [1, 2, 3, 4, 5, 6, 0].map((w) => {
+    const those = days.filter((x) => x.date.getUTCDay() === w);
+    const total = sum(those, (x) => x.combined.runtime);
+    return { label: WEEKDAYS[w], title: WEEKDAYS_LONG[w], total, average: total / those.length, days: those.length };
+  }), 'Average runtime by day of the week');
+  averageColumns('v-daytime', [0, 4, 8, 12, 16, 20].map((from) => {
+    const total = sum(days, (x) => sum(x.runtimeByHour.slice(from, from + 4), (v) => v));
+    return { label: String(from).padStart(2, '0'), title: `${hour(from)} to ${hour((from + 4) % 24)}`, total, average: total / days.length, days: days.length };
+  }), 'Average runtime by time of day');
+}
+
+let projRange = '30';
+function drawProjects(d) {
+  const days = projRange === 'all' ? d.days : d.days.slice(-Number(projRange));
+  // The top eight over the days shown get a band; the rest are summed into Other.
+  const inRange = d.projects.map((p) => ({ p, cost: days.reduce((s, x) => s + (x.projects.get(p.name) ?? 0), 0) }))
+    .filter((x) => x.cost > 0).sort((a, b) => b.cost - a.cost);
+  const top = inRange.slice(0, 8);
+  const rest = inRange.slice(8);
+  const series = top.map(({ p }) => ({ name: p.name, color: p.color, vals: days.map((x) => x.projects.get(p.name) ?? 0) }));
+  if (rest.length) series.push({ name: 'Others', color: 'var(--series-other)', vals: days.map((x) => rest.reduce((s, r) => s + (x.projects.get(r.p.name) ?? 0), 0)) });
+  stackedAreas('v-proj', days, series, 'Daily spend stacked by project');
   document.getElementById('v-proj-legend').innerHTML = series.map((se) =>
     `<span><i style="background:${se.color}"></i>${se.name === 'Others' ? '' : logo(se.name)}${esc(se.name)}</span>`).join('');
 }
@@ -596,7 +666,9 @@ function drawStack(d) {
     d.cfg.models.forEach((m, mi) => {
       const v = val(dd.perModel[mi]);
       if (v <= 0) return;
-      rects += `<rect x="${bx}" y="${y(acc + v)}" width="${bw}" height="${y(acc) - y(acc + v)}" fill="${modelColor(m)}"/>`;
+      // Only the topmost band is rounded.
+      const isTop = acc + v >= val(dd.combined) * 0.9999;
+      rects += `<path d="${roundedTop(bx, y(acc + v), bw, y(acc) - y(acc + v), isTop ? 5 : 0)}" fill="${modelColor(m)}"/>`;
       acc += v;
     });
     const tip = `<b>${fmtDayLong(dd.date)}</b>` + d.cfg.models.map((m, mi) => [m, val(dd.perModel[mi])]).filter(([, v]) => v > 0)
@@ -670,7 +742,7 @@ function drawProjectCards(d) {
       return v > 0 ? `<span style="width:${(v / p.cost) * 100}%;background:${modelColor(m)};animation-delay:${mi * 80}ms" data-tip="${esc(`<b>${m.id}</b>${usd(v)} · ${pct(v / p.cost)} of this project`)}"></span>` : '';
     }).join('');
     const unmerge = i === 0 ? `<div>↶ Unmerge ${esc(p.name)} (old)</div>` : '';
-    return `<div class="pcard">
+    return `<div class="pcard" style="--project:${p.color}">
       <div class="pc-top">${logo(p.name, 'logo logo-lg')}
         <div><div class="pc-name">${esc(p.name)}</div><div class="pc-path">C:\\Users\\you\\Projects\\${esc(p.name)}</div></div>
         <div class="pc-cost"><b>${usd(p.cost)}</b><span>${pct(p.cost / total)} of total</span></div></div>
@@ -897,7 +969,7 @@ function drawTray() {
 
 function drawAll() {
   const d = DATA[agent];
-  drawHead(d); drawSpend(d); drawCost(d); drawCards(d); drawHeat(d, heatMode); drawProjects(d);
+  drawHead(d); drawSpend(d); drawAgents(); drawRhythm(d); drawCost(d); drawCards(d); drawHeat(d, heatMode); drawProjects(d);
   drawStack(d); drawDonut(d); drawDonut(d, 'tokens'); drawProjectCards(d); drawTokens(d); drawPrices(d); drawDaily(d); drawTray();
 }
 
@@ -940,6 +1012,8 @@ if (asked && asked !== 'claude' && AGENTS[asked]) pickAgent(agentSeg.querySelect
 
 const range = document.getElementById('proj-range');
 range.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { projRange = b.dataset.range; pickRadio(range, b); drawProjects(DATA[agent]); }));
+const agentDays = document.getElementById('agent-range');
+agentDays.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { agentRange = b.dataset.range; pickRadio(agentDays, b); drawAgents(); }));
 const heatSeg = document.getElementById('heat-mode');
 heatSeg.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { heatMode = b.dataset.mode; pickRadio(heatSeg, b); drawHeat(DATA[agent], heatMode); }));
 const mode = document.getElementById('stack-mode');

@@ -19,6 +19,9 @@
 .charts-head .section-lede { margin-bottom: 0; }
 .gallery { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .viz { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow-card); min-width: 0; }
+/* Two cards that belong together, half width each: By day of week and By time of day. */
+.pair { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 820px) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .viz header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .viz header .seg { margin-left: auto; }
 .viz h3 { font-size: 1.15rem; font-weight: 600; }
@@ -58,8 +61,8 @@
 /* heat map */
 .hm-top { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; margin: -4px 0 8px; font-size: 14px; color: var(--text-faint); }
 .hm-top b { font-weight: 650; font-variant-numeric: tabular-nums; }
-.hm-top b.up { color: var(--danger); }
-.hm-top b.down { color: var(--success); }
+.hm-top b.up { color: var(--success); }
+.hm-top b.down { color: var(--danger); }
 .hm { display: grid; grid-template-columns: 34px repeat(26, minmax(0, 1fr)); gap: 4px; font-size: 11px; color: var(--text-faint); }
 .hm-month { white-space: nowrap; overflow: visible; line-height: 1.6; }
 .hm-day { align-self: center; line-height: 1; }
@@ -74,6 +77,9 @@
 /* legends */
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--text-dim); }
 .legend-chips span { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-inset); }
+.legend .seg-mark { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; display: grid; place-items: center; }
+/* OpenAI pads its file to twice the glyph. */
+.legend .seg-mark-codex img { transform: scale(1.7); }
 .legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .logo { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--border-strong); font: 600 8px var(--font-sans); color: var(--text-dim); background: var(--surface); flex: none; }
 .logo-lg { width: 40px; height: 40px; border-radius: 10px; font-size: 13px; }
@@ -106,8 +112,10 @@
 .drow .p { text-align: right; font-weight: 650; }
 .faded { opacity: 0.25; }
 
-/* project cards */
-.pcard { position: relative; border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; background: var(--surface-inset); margin-top: 12px; transition: border-color 180ms, transform 180ms; }
+/* project cards: washed with the project's colour, as in the app (ProjectsPage.Tint) */
+#v-pcards { --tint: 6%; }
+:root[data-theme='light'] #v-pcards { --tint: 8%; }
+.pcard { position: relative; border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; background: color-mix(in srgb, var(--project) var(--tint), var(--surface)); margin-top: 12px; transition: border-color 180ms, transform 180ms; }
 .pcard:first-child { margin-top: 0; }
 .pcard:hover { border-color: var(--border-strong); transform: translateY(-1px); }
 .pc-top { display: flex; align-items: center; gap: 12px; }
@@ -116,7 +124,7 @@
 .pc-cost { margin-left: auto; text-align: right; }
 .pc-cost b { display: block; color: var(--accent-bright); font-size: 1.35rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .pc-cost span { color: var(--text-faint); font-size: 13px; }
-.pc-bar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; margin: 14px 0 10px; gap: 2px; }
+.pc-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; margin: 14px 0 10px; gap: 2px; }
 .pc-bar span { height: 100%; transform-origin: left; animation: grow 800ms ease-out both; }
 .pc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; color: var(--text-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
 .pc-foot .open { margin-left: auto; color: var(--accent-bright); font-weight: 550; }

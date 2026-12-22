@@ -1,7 +1,7 @@
 # Project site
 
 The one-page site for people who find the repository: what the app does, all
-15 of its charts drawn live, how it works, and how to install it.
+17 of its charts drawn live, how it works, and how to install it.
 Built on the **Onyx** design system.
 
 | | |
@@ -11,7 +11,7 @@ Built on the **Onyx** design system.
 | Light theme | Onyx's own: a grey page (`#e6e6ea`) behind white cards. The owner chose that grey here on 2026-10-28, and it has been Onyx's light canvas since; the site's overrides of it were removed on 2026-12-05 |
 | Accent | **Claude Code's terracotta, Codex's green and Antigravity's blue, by the owner's choice (2026-10-21)**: Onyx gives a multi-source product one accent per source, as the app does. `data-agent` on `<html>` or a section picks the family (`src/styles/global.css`) |
 | Icons | Lucide 1.61.0 shapes inlined in `src/components/Icon.astro`; no icon library ships |
-| Charts | `src/scripts/charts.js`: drawn from a fixed seed, so the same on every load and nobody's usage. Colours, rates and rules follow the app's (`src/UsageCore/View/ModelColors.cs`, `Providers.cs`, `Pricing/*.json`, `src/UsageApp/Charts/`) |
+| Charts | `src/scripts/charts.js`: drawn from a fixed seed, so the same on every load and nobody's usage. Colours, rates and rules follow the app's (`src/UsageCore/View/ModelColors.cs`, `Providers.cs`, `Pricing/*.json`, `src/UsageApp/Charting/`) |
 | Screenshots | Imported from `docs/screenshots/` (`scripts\Capture-Readme.ps1`); Astro resizes them, crops the first screen of each, and serves the dark or light one by theme |
 
 `?agent=codex` or `?agent=antigravity` opens the chart gallery on that agent.
