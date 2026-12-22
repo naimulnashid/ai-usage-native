@@ -4,8 +4,9 @@ import Shot from './Shot.astro';
 import { screenshot } from '../lib/screenshots';
 import { LINKS } from '../lib/site';
 
-const widths = [640, 960, 1280, 1600];
-const sizes = '(min-width: 1180px) 1040px, calc(100vw - 48px)';
+const widths = [640, 960, 1280, 1600, 1920];
+// 90% of the container: 1480px less its gutters, or the window less them.
+const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px), calc(100vw - 32px)';
 ---
 
 <section class="hero" aria-labelledby="hero-title">

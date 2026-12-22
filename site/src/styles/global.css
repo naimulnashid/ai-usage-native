@@ -31,7 +31,6 @@
   --antigravity-dim: rgba(66, 133, 244, 0.16);
   --antigravity-glow: rgba(66, 133, 244, 0.28);
 
-  --content: 1180px;
   --gutter: var(--space-4);
 }
 
@@ -225,7 +224,8 @@ code {
 
 .container {
   width: 100%;
-  max-width: calc(var(--content) + 2 * var(--gutter));
+  /* Onyx's one content width, gutters included. */
+  max-width: var(--content-max);
   margin-inline: auto;
   padding-inline: var(--gutter);
 }

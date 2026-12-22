@@ -9,6 +9,7 @@ Built on the **Onyx** design system.
 | Built with | [Astro](https://astro.build) 7, static output; Geist from Fontsource, self-hosted |
 | Design | Onyx tokens in `src/styles/onyx.css`, copied unchanged from the Onyx repo: refresh it there, never edit it here |
 | Light theme | Onyx's own: a grey page (`#e6e6ea`) behind white cards. The owner chose that grey here on 2026-10-28, and it has been Onyx's light canvas since; the site's overrides of it were removed on 2026-12-05 |
+| Width | Onyx's `content-max` (1480px, gutters included), as in the app's own design system; it was 1180px until 2026-12-22 (owner) |
 | Accent | **Claude Code's terracotta, Codex's green and Antigravity's blue, by the owner's choice (2026-10-21)**: Onyx gives a multi-source product one accent per source, as the app does. `data-agent` on `<html>` or a section picks the family (`src/styles/global.css`) |
 | Icons | Lucide 1.61.0 shapes inlined in `src/components/Icon.astro`; no icon library ships |
 | Charts | `src/scripts/charts.js`: drawn from a fixed seed, so the same on every load and nobody's usage. Colours, rates and rules follow the app's (`src/UsageCore/View/ModelColors.cs`, `Providers.cs`, `Pricing/*.json`, `src/UsageApp/Charting/`) |
