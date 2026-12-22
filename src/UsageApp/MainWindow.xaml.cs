@@ -1123,9 +1123,15 @@ public sealed partial class MainWindow : Window
         var provider = parts[0] == Providers.Combined.Slug ? ProviderId.Combined : Providers.FromSlug(parts[0])?.Id ?? ProviderId.Claude;
         if (provider != _state.Provider)
         {
+            // Its Changed event comes back here before this returns, and is
+            // ignored. With the agent already read no other event follows, so
+            // carry on now; otherwise its first report brings us back.
             SelectProvider(provider);
-            _debugApplied = false;
-            return;
+            if (_state.Current.Report is null)
+            {
+                _debugApplied = false;
+                return;
+            }
         }
         var kind = Enum.TryParse<PageKind>(parts[1], true, out var k) ? k : PageKind.Overview;
         var project = kind == PageKind.Project && parts.Length > 2 ? parts[2] : null;
