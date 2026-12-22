@@ -88,7 +88,7 @@ public sealed partial class MainWindow : Window
     /* -------------------------------------------------------------- Theme */
 
     private readonly Windows.UI.ViewManagement.UISettings _systemColors = new();
-    private readonly List<(Image Image, string File, bool BlackOnLight)> _railMarks = [];
+    private readonly List<(Image Image, ProviderId Id)> _railMarks = [];
 
     private bool ResolveLight() => _settings.ResolveLight(_systemColors);
 
@@ -98,7 +98,7 @@ public sealed partial class MainWindow : Window
         var light = ResolveLight();
         if (light != OnyxTheme.IsLight) AgentTheme.Apply(light, _state.Meta);
         ApplyControlTheme();
-        foreach (var (image, file, blackOnLight) in _railMarks) _ = AgentMark.Load(image, file, blackOnLight);
+        foreach (var (image, agent) in _railMarks) _ = AgentMark.Load(image, agent);
         _themeShown?.Invoke();
         UpdateChrome();
         Rebuild(keepScroll: true);
@@ -195,7 +195,7 @@ public sealed partial class MainWindow : Window
         titleBar.Children.Add(title);
         Root.Children.Add(titleBar);
         SetTitleBar(titleBar);
-        titleBar.Loaded += async (_, _) => icon.Source = await ImageLoader.LoadAsync(Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.svg"), 16, titleBar.XamlRoot?.RasterizationScale ?? 1);
+        titleBar.Loaded += async (_, _) => icon.Source = await ImageLoader.LoadAsync(AgentMark.FileOf(ProviderId.Combined), 16, titleBar.XamlRoot?.RasterizationScale ?? 1);
 
         var body = new Grid();
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -425,11 +425,10 @@ public sealed partial class MainWindow : Window
         // "All agents" first: the whole before its parts.
         foreach (var meta in Providers.All.Prepend(Providers.Combined))
         {
-            var (_, size, blackOnLight) = AgentMark.For(meta.Id);
+            var (_, size) = AgentMark.For(meta.Id);
             var mark = new Image { Width = size, Height = size, Margin = new Thickness((24 - size) / 2) };
-            var markFile = AgentMark.FileOf(meta.Id);
-            _railMarks.Add((mark, markFile, blackOnLight));
-            mark.Loaded += async (_, _) => await AgentMark.Load(mark, markFile, blackOnLight);
+            _railMarks.Add((mark, meta.Id));
+            mark.Loaded += async (_, _) => await AgentMark.Load(mark, meta.Id);
             var markBox = new Grid { Width = 24, Height = 24 };
             markBox.Children.Add(mark);
 

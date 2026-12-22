@@ -20,10 +20,16 @@ namespace UsageApp.Imaging;
 /// </remarks>
 public static class ImageLoader
 {
+    /// <summary>
+    /// Draws one SVG on a worker thread and drops it. Svg.Skia's first drawing
+    /// in a process is slow, and the first page reads the logos' colours on the
+    /// UI thread: without this the whole window waits for it there.
+    /// </summary>
+    public static void WarmUp() =>
+        _ = Task.Run(() => Pixels(Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.svg"), 16));
+
     /// <summary>PNG bytes for an SVG, fitted and centred in a square.</summary>
-    /// <param name="black">Draw every opaque pixel black: OpenAI's white mark as its
-    /// official black variant, on the light theme's rail. Nothing else uses it.</param>
-    public static byte[]? RenderSvg(string path, int pixels, bool black = false)
+    public static byte[]? RenderSvg(string path, int pixels)
     {
         try
         {
@@ -40,15 +46,7 @@ public static class ImageLoader
                 canvas.Translate((pixels - bounds.Width * scale) / 2, (pixels - bounds.Height * scale) / 2);
                 canvas.Scale(scale);
                 canvas.Translate(-bounds.Left, -bounds.Top);
-                if (black)
-                {
-                    using var paint = new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(SKColors.Black, SKBlendMode.SrcIn) };
-                    canvas.DrawPicture(picture, paint);
-                }
-                else
-                {
-                    canvas.DrawPicture(picture);
-                }
+                canvas.DrawPicture(picture);
             }
             using var image = SKImage.FromBitmap(bitmap);
             using var data = image.Encode(SKEncodedImageFormat.Png, 100);
@@ -111,7 +109,7 @@ public static class ImageLoader
     /// An image source for any supported file, or null when it cannot be read.
     /// Call on the UI thread; the decoding work happens off it.
     /// </summary>
-    public static async Task<ImageSource?> LoadAsync(string path, double displaySize, double scale, bool black = false)
+    public static async Task<ImageSource?> LoadAsync(string path, double displaySize, double scale)
     {
         try
         {
@@ -119,7 +117,7 @@ public static class ImageLoader
             if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
             {
                 var pixels = (int)Math.Ceiling(displaySize * Math.Max(1, scale) * 2);
-                bytes = await Task.Run(() => RenderSvg(path, pixels, black));
+                bytes = await Task.Run(() => RenderSvg(path, pixels));
             }
             else
             {

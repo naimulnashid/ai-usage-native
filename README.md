@@ -449,6 +449,7 @@ data folder runs beside the one in your tray.
 | `npm ci` then `npm run build`, in `site\` | Builds the project site into `site\dist\` (Node.js 22.12+; see [site/README.md](site/README.md)) |
 | `dotnet run scripts/make-social-preview.cs` | Redraws `.github/social-preview.png` |
 | `dotnet run scripts/make-icon.cs` | Rebuilds `app.ico` from `app-icon.svg` |
+| `dotnet run scripts/make-marks.cs` | Redraws the sidebar's icons (`Assets/Marks`) from `app-icon.svg` and `Assets/AgentMarks` |
 
 ## Contributing, license and support
 
@@ -466,6 +467,7 @@ Claude and Claude Code are trademarks of Anthropic. Codex and ChatGPT are
 trademarks of OpenAI. Antigravity and Gemini are trademarks of Google. Their
 marks in `src/UsageApp/Assets/AgentMarks` are the vendors' own files,
 unmodified, except Antigravity's: Google ships only an app icon, so
-`antigravity.png` is its glyph alone, lifted off the icon's white tile. This
+`antigravity.png` is its glyph alone, lifted off the icon's white tile. The app
+shows PNG renderings of the SVGs, from `src/UsageApp/Assets/Marks`. This
 project is not affiliated with or endorsed by any of them. Geist is © Vercel, under the SIL Open Font License
 (`src/UsageApp/Assets/Fonts/OFL.txt`).

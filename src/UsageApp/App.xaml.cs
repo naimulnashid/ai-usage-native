@@ -1,5 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using UsageApp.Imaging;
 using UsageApp.State;
 using UsageCore;
 using UsageCore.Model;
@@ -59,6 +60,7 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _ui = DispatcherQueue.GetForCurrentThread();
+        ImageLoader.WarmUp();
         _settings = UiSettings.Load();
         _state = new AppState(_ui, ProviderId.Combined);
         _logos = new LogoStore(_ui);
