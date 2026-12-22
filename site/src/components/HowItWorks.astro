@@ -99,14 +99,14 @@ const traps = [
     align-content: start;
     gap: 8px;
     padding: 18px 20px;
-    font-size: 0.9375rem;
+    font-size: var(--fs-body);
   }
 
   .node-title {
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    font-size: 1.05rem;
+    font-size: var(--fs-body);
     font-weight: 600;
   }
 
@@ -124,6 +124,20 @@ const traps = [
     display: inline-flex;
     align-items: center;
     gap: 8px;
+  }
+
+  /* Four across a narrow window leave a folder no room for its tile. */
+  @media (min-width: 900px) and (max-width: 1199px) {
+    .node {
+      padding-inline: 14px;
+    }
+
+    .src :global(code) {
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: var(--fs-caption);
+    }
   }
 
   .codex-tile {
@@ -174,7 +188,6 @@ const traps = [
   @media (min-width: 960px) {
     .traps {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      align-items: start;
     }
   }
 
@@ -193,7 +206,7 @@ const traps = [
     padding: 0;
     list-style: none;
     color: var(--text-dim);
-    font-size: 0.9375rem;
+    font-size: var(--fs-body);
   }
 
   .trap li {

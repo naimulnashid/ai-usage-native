@@ -6,32 +6,14 @@
  */
 import '../styles/charts.css';
 import Icon from './Icon.astro';
-import claudeMark from '../../../src/UsageApp/Assets/AgentMarks/claude-code.svg';
-import codexMark from '../../../src/UsageApp/Assets/AgentMarks/codex.svg';
-import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity.png';
 ---
 
-<section class="section" id="charts" data-agent="claude" aria-labelledby="charts-title">
+<section class="section" id="charts" data-agent="combined" aria-labelledby="charts-title">
   <div class="container">
     <div class="charts-head section-head">
       <div>
         <h2 id="charts-title">Every chart in the app, live.</h2>
-        <p class="lead"><Icon name="pointer" class="inline-icon" /> Hover, switch and drag. Every number is invented.</p>
-      </div>
-    </div>
-
-    <!-- Its own row, so it can stay under the header for the whole gallery. -->
-    <div class="agent-bar">
-      <div class="seg agent-seg" id="agent-seg" role="radiogroup" aria-label="Agent">
-        <button role="radio" aria-checked="true" data-agent="claude">
-          <span class="seg-mark"><img src={claudeMark.src} alt="" width="14" height="14" /></span>Claude Code
-        </button>
-        <button role="radio" aria-checked="false" data-agent="codex">
-          <span class="seg-mark seg-mark-codex"><img src={codexMark.src} alt="" width="14" height="14" /></span>Codex
-        </button>
-        <button role="radio" aria-checked="false" data-agent="antigravity">
-          <span class="seg-mark seg-mark-antigravity"><img src={antigravityMark.src} alt="" width="14" height="14" /></span>Antigravity
-        </button>
+        <p class="lead"><Icon name="pointer" class="inline-icon" /> Showing <a href="#hero-seg" id="charts-agent">All agents</a>, as chosen at the top. Hover and drag; every number is invented.</p>
       </div>
     </div>
 
@@ -64,7 +46,7 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
 
       <article class="viz">
         <header><h3>Cost by model</h3><span class="where">Overview · Project page</span></header>
-        <p>Dearest first. A darker shade always means a dearer model.</p>
+        <p>Dearest first. A darker shade means a dearer model of the same agent.</p>
         <div class="chart" id="v-cost"></div>
       </article>
 
@@ -151,8 +133,8 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
         <div id="v-tokens"></div>
       </article>
 
-      <article class="viz">
-        <header><h3>Model prices</h3><span class="where">Overview</span></header>
+      <article class="viz" id="prices">
+        <header><h3>Model prices</h3><span class="where" id="prices-where">Overview</span></header>
         <p><b>Edit</b> a price, name or colour; drag a row by its handle.</p>
         <div id="v-prices"></div>
       </article>
@@ -179,28 +161,7 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
 
 <style>
   .charts-head {
-    margin-bottom: 14px;
-  }
-
-  /* Stays under the header while the gallery is on screen, so any chart can
-     change agent. It has the page's own ground: at rest it is not seen, and
-     cards slide under it whole instead of meeting a floating pill. */
-  .agent-bar {
-    position: sticky;
-    top: calc(var(--topbar-min-h) + 1px);
-    z-index: 20;
-    margin-bottom: 4px;
-    padding-block: 10px;
-    background: var(--canvas);
-  }
-
-  .agent-bar::after {
-    content: '';
-    position: absolute;
-    inset: 100% 0 auto;
-    height: 10px;
-    background: linear-gradient(var(--canvas), transparent);
-    pointer-events: none;
+    margin-bottom: 24px;
   }
 
   .lead :global(.inline-icon) {
@@ -212,31 +173,4 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
     color: var(--accent-bright);
   }
 
-  .agent-seg button {
-    font-size: 15px;
-    padding: 8px 16px;
-  }
-
-  /* #charts carries the chosen agent, so this is that agent's colour. */
-  .agent-seg button[aria-checked='true'] {
-    border-color: var(--accent);
-    background: var(--accent-dim);
-  }
-
-  .seg-mark {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    background: var(--claude-dim);
-  }
-
-  .seg-mark-codex {
-    background: #000000;
-  }
-
-  .seg-mark-antigravity {
-    background: var(--antigravity-dim);
-  }
 </style>

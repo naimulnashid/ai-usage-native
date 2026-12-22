@@ -51,7 +51,7 @@ const agents = [
             </div>
             <p class="agent-label">{a.label}</p>
             <p class="muted">{a.text}</p>
-            <code>{a.path}</code>
+            <code set:html={a.path.replaceAll('\\', '\\<wbr>')} />
           </article>
         ))
       }
@@ -108,7 +108,7 @@ const agents = [
 
   .split :global(.split-total) {
     color: var(--accent-bright);
-    font-size: 2.2rem;
+    font-size: var(--fs-h1);
     font-weight: 650;
     letter-spacing: -0.03em;
     line-height: 1.1;
@@ -128,7 +128,7 @@ const agents = [
     flex-wrap: wrap;
     gap: 6px 26px;
     color: var(--text-dim);
-    font-size: 0.9375rem;
+    font-size: var(--fs-small);
   }
 
   .split :global(.split-legend i) {
@@ -166,7 +166,7 @@ const agents = [
 
   .agent-label {
     color: var(--accent-bright);
-    font-size: 0.8125rem;
+    font-size: var(--fs-caption);
     font-weight: 600;
     letter-spacing: 0.09em;
     text-transform: uppercase;

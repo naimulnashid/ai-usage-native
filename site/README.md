@@ -19,7 +19,10 @@ The windows at the top are the four overviews, switched by agent and opening on
 All agents as the app does; only the two on show load until the visitor reaches
 for the switcher (`src/components/Hero.astro`).
 
-`?agent=codex` or `?agent=antigravity` opens the chart gallery on that agent.
+The switcher drives the chart gallery too; `?agent=claude`, `codex` or `antigravity`
+opens the page on that agent. Text is set in Onyx's type styles (`--fs-*`), the
+two display sizes of the headings aside, and each chart is drawn at its card's
+real width so its labels are too.
 
 ## Build and preview
 
