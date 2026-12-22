@@ -376,7 +376,7 @@ function drawHead(d) {
     <div><div class="h-label">Total tokens</div>
       <div class="h-num" data-count>${tokens(totalTokens(c))}</div>
       <div class="h-sub">${count(c.msgs)} ${d.cfg.noun}</div></div>
-    <div><div class="h-label">Total runtime <span class="info" data-tip="${esc('<b>About runtime</b>The sum of gaps between consecutive transcript lines, leaving out any gap over 30 minutes as time away. An approximation, and labelled as one.')}">i</span></div>
+    <div><div class="h-label">Total runtime <button type="button" class="info" aria-label="About runtime" data-tip="${esc('<b>About runtime</b>The sum of gaps between consecutive transcript lines, leaving out any gap over 30 minutes as time away. An approximation, and labelled as one.')}">i</button></div>
       <div class="h-num">${duration(c.runtime)}</div>
       <div class="h-sub">${usd(c.cost / d.activeDays)} avg / active day</div></div>
   </div>`;
@@ -459,7 +459,7 @@ function drawCards(d) {
     ['Sessions', 'sessions', count(d.sessions), `${count(d.sessions - d.subagents)} top-level · ${count(d.subagents)} ${d.cfg.sub}`, 'Each transcript file is a session; subagent files are counted apart.'],
     [d.cfg.Noun, 'messages', count(c.msgs), 'de-duplicated API calls', 'Each API call counted once, however many times it was written to disk.'],
     ['Longest chat', 'hourglass', duration(d.longestChat), `18 Nov · ${d.projects[1].name}`, 'The most active runtime in one chat, measured like total runtime, not first-to-last wall clock.'],
-    ['Top model', 'model', `<span class="mdot" style="background:${modelColor(top)}"></span><span class="accent-text">${esc(top.id)}</span>`, 'by total tokens', null],
+    ['Top model', 'model', `<span class="mdot" style="background:${modelColor(top)}"></span><span class="top-model" style="color:${modelColor(top)}" title="${esc(top.id)}">${esc(top.id)}</span>`, 'by total tokens', null],
     ['Input tokens', 'input', tokens(c.input), 'uncached prompt', 'Prompt tokens charged at the full input rate. Anything served from cache is counted under Cached tokens instead.'],
     ['Output tokens', 'output', tokens(c.output), codex ? `incl. ${tokens(c.reasoning)} reasoning` : 'generated', codex ? 'Reasoning tokens are part of output, so they are not added again.' : null],
     ['Cached tokens', 'cache', tokens(cached), codex ? 'read from cache' : `${tokens(c.read)} read · ${tokens(c.w5 + c.w1)} written`, null],
@@ -470,7 +470,7 @@ function drawCards(d) {
     ['Peak hour', 'clock', hour(d.peakHour), `most ${d.cfg.noun}`, 'Busiest hour of the day by message count, in your configured local offset.'],
   ];
   document.getElementById('v-cards').innerHTML = cards.map(([label, icon, value, sub, tip]) => `<div class="acard">
-      <div class="h-label"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>${esc(label)}${tip ? ` <span class="info" data-tip="${esc(`<b>About ${label.toLowerCase()}</b>${tip}`)}">i</span>` : ''}</div>
+      <div class="h-label"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>${esc(label)}${tip ? ` <button type="button" class="info" aria-label="About ${label.toLowerCase()}" data-tip="${esc(`<b>About ${label.toLowerCase()}</b>${tip}`)}">i</button>` : ''}</div>
       <div class="v">${value}</div><div class="s" title="${esc(sub)}">${esc(sub)}</div></div>`).join('');
 }
 
@@ -565,8 +565,8 @@ function stackedAreas(id, days, series, label) {
   document.getElementById(id).innerHTML =
     `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
       ${yAxis(ticks, L, W - R, y, (v) => '$' + v.toFixed(v % 1 ? 1 : 0))}${layers}${xDates(days, x, H - 6, every)}
-      ${hitStrips(days, x, T, H - B - T, (dd, i) => `<b>${fmtDayLong(dd.date)}</b>` + series.map((se) => [se, se.vals[i]]).filter(([, v]) => v > 0)
-        .sort((a, b) => b[1] - a[1]).map(([se, v]) => tipRow(se.color, se.name, usd(v))).join('') || 'No usage')}
+      ${hitStrips(days, x, T, H - B - T, (dd, i) => `<b>${fmtDayLong(dd.date)}</b>` + (series.map((se) => [se, se.vals[i]]).filter(([, v]) => v > 0)
+        .sort((a, b) => b[1] - a[1]).map(([se, v]) => tipRow(se.color, se.name, usd(v))).join('') || 'No usage'))}
     </svg>`;
 }
 
@@ -714,28 +714,43 @@ function drawDonut(d, measure = 'spend') {
   if (rest.length) slices.push({ name: 'Others', cost: rest.reduce((s, p) => s + val(p), 0), color: isLight() ? '#8C909B' : '#5D5D68', n: rest.length });
   let a = 0;
   const gap = 0.012;
-  const paths = slices.map((s, i) => {
+  const paths = slices.map((s) => {
     const sweep = (s.cost / total) * Math.PI * 2;
     const path = arc(130, 130, 82, 124, a + gap, a + sweep - gap);
     a += sweep;
     const tip = `<b>${esc(s.name)}</b>${s.n ? `${s.n} projects<br>` : ''}${fmt(s.cost)} · ${pct(s.cost / total)}`;
-    return `<path d="${path}" fill="${s.color}" data-i="${i}" data-tip="${esc(tip)}" class="fade"/>`;
+    return `<path d="${path}" fill="${s.color}" data-n="${esc(s.name)}" data-tip="${esc(tip)}" class="fade"/>`;
   }).join('');
-  const legend = slices.map((s, i) => `<div class="drow" data-i="${i}"><i style="background:${s.color}"></i>
+  const legend = slices.map((s) => `<div class="drow" data-n="${esc(s.name)}"><i style="background:${s.color}"></i>
       ${s.logo ? logo(s.name) : '<span></span>'}<span class="n">${esc(s.name)}${s.n ? ` <small style="color:var(--text-faint)">${s.n} projects</small>` : ''}</span>
       <span class="c">${fmt(s.cost)}</span><span class="p">${pct(s.cost / total)}</span></div>`).join('');
   const el = document.getElementById(byTokens ? 'v-donut-tokens' : 'v-donut');
   el.innerHTML = `<div class="donut"><svg viewBox="0 0 260 260" role="img" aria-label="Share of ${measure} by project">${paths}</svg>
       <div class="donut-hole"><b>${fmt(total)}</b><span>across ${d.projects.length} projects</span></div></div>
     <div class="dlegend">${legend}</div>`;
-  // Hovering a slice or a row fades every other one, in the ring and the legend together.
-  const setActive = (i) => {
-    el.querySelectorAll('[data-i]').forEach((n) => n.classList.toggle('faded', i !== null && n.dataset.i !== String(i)));
-  };
-  el.querySelectorAll('[data-i]').forEach((n) => {
-    n.addEventListener('pointerenter', () => setActive(n.dataset.i));
-    n.addEventListener('pointerleave', () => setActive(null));
+  // Hovering a slice or a row fades every other one, in both rings and both
+  // legends. A project folded into Others in one ring lights that ring's Others.
+  el.querySelectorAll('[data-n]').forEach((n) => {
+    n.addEventListener('pointerenter', () => lightProject(n.dataset.n));
+    n.addEventListener('pointerleave', () => lightProject(null));
   });
+}
+
+function lightProject(name) {
+  for (const id of ['v-donut', 'v-donut-tokens']) {
+    const parts = [...document.querySelectorAll(`#${id} [data-n]`)];
+    const lit = parts.some((n) => n.dataset.n === name) ? name : 'Others';
+    parts.forEach((n) => n.classList.toggle('faded', name !== null && n.dataset.n !== lit));
+  }
+}
+
+/** The All agents card above the gallery (Agents.astro): the same invented totals, added up and split. */
+function drawSplit() {
+  const parts = Object.entries(DATA).map(([key, d]) => ({ key, name: d.cfg.label, cost: d.combined.cost })).sort((a, b) => b.cost - a.cost);
+  const total = parts.reduce((s, p) => s + p.cost, 0);
+  document.getElementById('all-split').innerHTML = `<b class="split-total">${usd(total)}</b>
+    <div class="split-bar" role="img" aria-label="${parts.map((p) => `${p.name} ${pct(p.cost / total)}`).join(', ')}">${parts.map((p) => `<span style="flex-grow:${p.cost};background:var(--${p.key})"></span>`).join('')}</div>
+    <div class="split-legend">${parts.map((p) => `<span><i style="background:var(--${p.key})"></i>${p.name} <b>${usd(p.cost)}</b> ${Math.round((p.cost / total) * 100)}%</span>`).join('')}</div>`;
 }
 
 function drawProjectCards(d) {
@@ -988,20 +1003,39 @@ function drawAll() {
 
 function wireTooltip() {
   const tip = document.getElementById('tip');
-  const hide = () => { tip.hidden = true; };
-  document.addEventListener('pointermove', (e) => {
-    const t = e.target.closest && e.target.closest('[data-tip]');
-    if (!t) return hide();
+  // The "i" whose tip was opened by keyboard, click or tap: it stays until focus leaves.
+  let opened = null;
+  const hide = () => { tip.hidden = true; opened?.removeAttribute('aria-describedby'); opened = null; };
+  const show = (t, x, y) => {
     tip.innerHTML = t.getAttribute('data-tip');
     tip.hidden = false;
     const r = tip.getBoundingClientRect();
-    let left = e.clientX + 14, top = e.clientY + 14;
-    if (left + r.width > window.innerWidth - 8) left = e.clientX - r.width - 14;
-    if (top + r.height > window.innerHeight - 8) top = e.clientY - r.height - 14;
+    let left = x + 14, top = y + 14;
+    if (left + r.width > window.innerWidth - 8) left = x - r.width - 14;
+    if (top + r.height > window.innerHeight - 8) top = y - r.height - 14;
     tip.style.left = `${Math.max(8, left)}px`;
     tip.style.top = `${Math.max(8, top)}px`;
+  };
+  const open = (t) => {
+    const r = t.getBoundingClientRect();
+    show(t, r.right - 8, r.bottom - 8);
+    opened = t;
+    t.setAttribute('aria-describedby', 'tip');
+  };
+  document.addEventListener('pointermove', (e) => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (t) show(t, e.clientX, e.clientY);
+    else if (!opened) hide();
+    else if (opened.isConnected) open(opened);
+    else hide();
   });
-  document.addEventListener('scroll', hide, { passive: true });
+  const info = (e) => e.target.closest && e.target.closest('.info');
+  document.addEventListener('focusin', (e) => { if (info(e)) open(info(e)); });
+  document.addEventListener('focusout', (e) => { if (info(e)) hide(); });
+  document.addEventListener('click', (e) => { if (info(e)) open(info(e)); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  // Tabbing to an "i" can scroll the page: its tip follows it rather than closing.
+  document.addEventListener('scroll', () => { if (opened?.isConnected) open(opened); else hide(); }, { passive: true });
 }
 
 function pickRadio(group, btn) {
@@ -1016,7 +1050,16 @@ const pickAgent = (b) => {
   document.getElementById('charts').dataset.agent = agent;
   editing = null;
 };
-agentSeg.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { pickAgent(b); drawAll(); }));
+agentSeg.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => {
+  // The bar works from anywhere in the gallery, and the charts above can change
+  // height, so the card being read is held where it was.
+  const bar = agentSeg.parentElement.getBoundingClientRect().bottom;
+  const reading = [...document.querySelectorAll('#gallery .viz')].find((v) => v.getBoundingClientRect().bottom > bar + 80);
+  const before = reading?.getBoundingClientRect().top;
+  pickAgent(b);
+  drawAll();
+  if (reading) window.scrollBy({ top: reading.getBoundingClientRect().top - before, behavior: 'instant' });
+}));
 // ?agent=codex or ?agent=antigravity opens the gallery on that agent, so any view can be linked.
 const asked = new URLSearchParams(location.search).get('agent');
 if (asked && asked !== 'claude' && AGENTS[asked]) pickAgent(agentSeg.querySelector(`[data-agent="${asked}"]`));
@@ -1036,4 +1079,5 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus
 document.addEventListener('themechange', drawAll);
 
 wireTooltip();
+drawSplit();
 drawAll();

@@ -37,7 +37,7 @@ const agents = [
   <div class="container">
     <div class="section-head">
       <h2 id="agents-title">Each in its own colour, and all of them together.</h2>
-      <p class="lead">Claude Code, Codex and Antigravity are read, priced and shown apart, with a rail to switch between them. All agents adds them up, a project used from several agents counted as one, with the split by agent beside every total.</p>
+      <p class="lead">Claude Code, Codex and Antigravity are read, priced and shown apart, with a rail to switch between them. All agents adds them up.</p>
     </div>
     <div class="grid agents">
       {
@@ -56,6 +56,18 @@ const agents = [
         ))
       }
     </div>
+    <article class="card agent all" data-agent="combined">
+      <div>
+        <div class="agent-top">
+          <span class="mark"><img src="/favicon.svg" alt="" width="28" height="28" /></span>
+          <h3>All agents</h3>
+        </div>
+        <p class="agent-label">Estimated spend at API rates</p>
+        <p class="muted">A project used from several agents counts as one, and every total shows its split. Example figures.</p>
+      </div>
+      <!-- Filled by scripts/charts.js from the gallery's own invented totals. -->
+      <div class="split" id="all-split"></div>
+    </article>
   </div>
 </section>
 
@@ -66,8 +78,70 @@ const agents = [
 
   .agent {
     display: grid;
+    align-content: start;
     gap: 10px;
     border-top: 3px solid var(--accent);
+  }
+
+  .all {
+    margin-top: 20px;
+    gap: 20px 48px;
+  }
+
+  .all > div:first-child {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+  }
+
+  @media (min-width: 900px) {
+    .all {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+      align-items: center;
+    }
+  }
+
+  .split {
+    min-height: 108px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .split :global(.split-total) {
+    color: var(--accent-bright);
+    font-size: 2.2rem;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .split :global(.split-bar) {
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    margin: 14px 0 12px;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .split :global(.split-legend) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 26px;
+    color: var(--text-dim);
+    font-size: 0.9375rem;
+  }
+
+  .split :global(.split-legend i) {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 3px;
+  }
+
+  .split :global(.split-legend b) {
+    color: var(--text);
+    font-weight: 600;
   }
 
   .agent-top {

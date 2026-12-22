@@ -18,6 +18,10 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
         <h2 id="charts-title">Every chart in the app, live.</h2>
         <p class="lead"><Icon name="pointer" class="inline-icon" /> Hover, switch and drag. Every number is invented.</p>
       </div>
+    </div>
+
+    <!-- Its own row, so it can stay under the header for the whole gallery. -->
+    <div class="agent-bar">
       <div class="seg agent-seg" id="agent-seg" role="radiogroup" aria-label="Agent">
         <button role="radio" aria-checked="true" data-agent="claude">
           <span class="seg-mark"><img src={claudeMark.src} alt="" width="14" height="14" /></span>Claude Code
@@ -26,7 +30,7 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
           <span class="seg-mark seg-mark-codex"><img src={codexMark.src} alt="" width="14" height="14" /></span>Codex
         </button>
         <button role="radio" aria-checked="false" data-agent="antigravity">
-          <span class="seg-mark"><img src={antigravityMark.src} alt="" width="14" height="14" /></span>Antigravity
+          <span class="seg-mark seg-mark-antigravity"><img src={antigravityMark.src} alt="" width="14" height="14" /></span>Antigravity
         </button>
       </div>
     </div>
@@ -122,17 +126,18 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
         <div class="legend legend-chips" id="v-proj-legend"></div>
       </article>
 
-      <article class="viz">
-        <header><h3>Share of spend</h3><span class="where">Projects</span></header>
-        <p>Hover a slice. A slice or legend row opens its project.</p>
-        <div class="donut-wrap" id="v-donut"></div>
-      </article>
-
-      <article class="viz">
-        <header><h3>Share of tokens</h3><span class="where">Projects</span></header>
-        <p>Its own ranking: cached prompts are most tokens, at a tenth of the price.</p>
-        <div class="donut-wrap" id="v-donut-tokens"></div>
-      </article>
+      <div class="pair">
+        <article class="viz">
+          <header><h3>Share of spend</h3><span class="where">Projects</span></header>
+          <p>Hover a project: it lights up in both rings.</p>
+          <div class="donut-wrap" id="v-donut"></div>
+        </article>
+        <article class="viz">
+          <header><h3>Share of tokens</h3><span class="where">Projects</span></header>
+          <p>Its own ranking: most tokens are cached, and cheap.</p>
+          <div class="donut-wrap" id="v-donut-tokens"></div>
+        </article>
+      </div>
 
       <article class="viz">
         <header><h3>Project cards</h3><span class="where">Projects</span></header>
@@ -174,11 +179,28 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
 
 <style>
   .charts-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 20px;
+    margin-bottom: 14px;
+  }
+
+  /* Stays under the header while the gallery is on screen, so any chart can
+     change agent. It has the page's own ground: at rest it is not seen, and
+     cards slide under it whole instead of meeting a floating pill. */
+  .agent-bar {
+    position: sticky;
+    top: calc(var(--topbar-min-h) + 1px);
+    z-index: 20;
+    margin-bottom: 4px;
+    padding-block: 10px;
+    background: var(--canvas);
+  }
+
+  .agent-bar::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 10px;
+    background: linear-gradient(var(--canvas), transparent);
+    pointer-events: none;
   }
 
   .lead :global(.inline-icon) {
@@ -212,5 +234,9 @@ import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity
 
   .seg-mark-codex {
     background: #000000;
+  }
+
+  .seg-mark-antigravity {
+    background: var(--antigravity-dim);
   }
 </style>

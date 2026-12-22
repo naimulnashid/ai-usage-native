@@ -28,6 +28,10 @@ const nav = [
         <Icon name="github" />
         GitHub
       </a>
+      <a class="button button-primary header-download" href={LINKS.download}>
+        <Icon name="download" />
+        Download
+      </a>
       <!-- Phones: a disclosure menu that works without JavaScript; the script
            only closes it after a link is chosen. -->
       <details class="nav-narrow">
@@ -38,6 +42,7 @@ const nav = [
         <nav aria-label="Main">
           <ul>
             {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
+            <li><a href={LINKS.download}><Icon name="download" /> Download</a></li>
             <li><a href={LINKS.repo}><Icon name="github" /> GitHub</a></li>
           </ul>
         </nav>
@@ -128,7 +133,8 @@ const nav = [
     color: var(--text);
   }
 
-  .header-github {
+  .header-github,
+  .header-download {
     display: none;
     min-height: 40px;
     padding: 8px 15px;
@@ -197,7 +203,8 @@ const nav = [
 
   @media (min-width: 1000px) {
     .nav-wide,
-    .header-github {
+    .header-github,
+    .header-download {
       display: inline-flex;
     }
 
