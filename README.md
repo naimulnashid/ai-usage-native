@@ -366,7 +366,7 @@ all of the usage would cost at API rates, not as money spent.
 
 C# on .NET 10. The app is WinUI 3 (Windows App SDK), unpackaged and
 self-contained. A native port of the
-[AI Usage Dashboard](https://github.com/naimulnashid/ai-usage-tracker) web app,
+AI Usage Dashboard web app (now retired),
 sharing its design and its parsing rules but no code.
 
 ```mermaid
