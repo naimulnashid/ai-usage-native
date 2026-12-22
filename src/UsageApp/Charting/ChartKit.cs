@@ -56,7 +56,8 @@ public abstract class ChartSurface : Grid
     private void Redraw()
     {
         Plot.Children.Clear();
-        if (W <= 0) return;
+        // A skeleton hides the plot behind a plain block: drawing it would only slow the page it stands in for.
+        if (W <= 0 || Plot.Visibility == Visibility.Collapsed) return;
         Draw(_animateNext);
         // Animate the first draw only; a resize just redraws in place.
         _animateNext = false;

@@ -3,6 +3,13 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.24.2 - 2026-12-22
+
+- **The loading screen matches the page again.** All agents was missing its
+  Daily spend by agent card, so everything under it jumped when the numbers
+  arrived. Project cards no longer vanish while loading in the light theme,
+  and a red badge, some filter text and a menu arrow no longer show through.
+
 ## 0.24.1 - 2026-12-22
 
 - **Sidebar icons appear together.** Antigravity's could show up to a second

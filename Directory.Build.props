@@ -7,6 +7,6 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <Company>AI Usage Native</Company>
     <Product>AI Usage</Product>
-    <Version>0.24.1</Version>
+    <Version>0.24.2</Version>
   </PropertyGroup>
 </Project>

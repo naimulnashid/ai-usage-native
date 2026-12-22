@@ -488,6 +488,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
 
         var card = Ui.Card(content, new Thickness(26, 22, 26, 22), hover: true);
         card.Background = Tint(color.Hex);
+        Skeleton.Card(card);
         card.Margin = new Thickness(0, 0, 0, 14);
         LinkCard(card, meta, project, isHidden, share);
         return card;
@@ -578,6 +579,7 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
 
         var card = Ui.Card(stack, new Thickness(18, 18, 18, 16), hover: true);
         card.Background = Tint(color.Hex);
+        Skeleton.Card(card);
         LinkCard(card, meta, project, isHidden, share);
         return card;
     }
