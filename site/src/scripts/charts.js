@@ -1123,7 +1123,17 @@ const pickAgent = (key) => {
   editing = null;
 };
 pickAgent(agent);
-document.addEventListener('agentchange', (e) => { pickAgent(e.detail); drawAll(); });
+document.addEventListener('agentchange', (e) => {
+  // The switcher follows down the page, and the charts above the one being read
+  // can change height, so that card is held where it was.
+  const under = document.querySelector('.header').offsetHeight + document.getElementById('seg-bar').offsetHeight;
+  const inGallery = document.getElementById('gallery').getBoundingClientRect().top < under;
+  const reading = inGallery && [...document.querySelectorAll('#gallery .viz')].find((v) => v.getBoundingClientRect().bottom > under + 80);
+  const before = reading ? reading.getBoundingClientRect().top : 0;
+  pickAgent(e.detail);
+  drawAll();
+  if (reading) window.scrollBy({ top: reading.getBoundingClientRect().top - before, behavior: 'instant' });
+});
 
 const range = document.getElementById('proj-range');
 range.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { projRange = b.dataset.range; pickRadio(range, b); drawProjects(DATA[agent]); }));

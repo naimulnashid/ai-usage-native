@@ -13,7 +13,7 @@ import Icon from './Icon.astro';
     <div class="charts-head section-head">
       <div>
         <h2 id="charts-title">Every chart in the app, live.</h2>
-        <p class="lead"><Icon name="pointer" class="inline-icon" /> Showing <a href="#hero-seg" id="charts-agent">All agents</a>, as chosen at the top. Hover and drag; every number is invented.</p>
+        <p class="lead"><Icon name="pointer" class="inline-icon" /> Showing <span id="charts-agent">All agents</span>. Switch agent above, hover and drag; every number is invented.</p>
       </div>
     </div>
 
@@ -162,6 +162,11 @@ import Icon from './Icon.astro';
 <style>
   .charts-head {
     margin-bottom: 24px;
+  }
+
+  #charts-agent {
+    color: var(--accent-bright);
+    font-weight: 600;
   }
 
   .lead :global(.inline-icon) {

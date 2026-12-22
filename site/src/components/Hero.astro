@@ -47,18 +47,25 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
       </ul>
     </div>
 
-    <figure class="hero-shots rise" style="animation-delay: 80ms">
-      <!-- Hidden without JavaScript: the two windows below still show. -->
-      <div class="seg hero-seg" id="hero-seg" role="radiogroup" aria-label="Agent shown here and in the charts" hidden>
-        {
-          views.map((v, i) => (
-            <button type="button" role="radio" aria-checked={i === 0 ? 'true' : 'false'} data-agent={v.key}>
-              <span class={`seg-mark seg-mark-${v.key}`}><img src={v.mark} alt="" width="14" height="14" /></span>
-              {v.name}
-            </button>
-          ))
-        }
+    <!-- The page's one agent switcher. It leaves this slot to stay under the
+         header until the charts end. Hidden without JavaScript: the two windows
+         below still show. Outside the figure, whose entrance moves what it holds. -->
+    <div class="seg-slot" id="seg-slot" hidden>
+      <div class="seg-bar" id="seg-bar">
+        <div class="seg hero-seg" id="hero-seg" role="radiogroup" aria-label="Agent shown here and in the charts">
+          {
+            views.map((v, i) => (
+              <button type="button" role="radio" aria-checked={i === 0 ? 'true' : 'false'} data-agent={v.key}>
+                <span class={`seg-mark seg-mark-${v.key}`}><img src={v.mark} alt="" width="14" height="14" /></span>
+                {v.name}
+              </button>
+            ))
+          }
+        </div>
       </div>
+    </div>
+
+    <figure class="hero-shots rise" style="animation-delay: 80ms">
       <div class="stack">
         {
           views.map((v, i) => (
@@ -76,6 +83,10 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
 <script>
   const hero = document.getElementById('hero')!;
   const seg = document.getElementById('hero-seg')!;
+  const slot = document.getElementById('seg-slot')!;
+  const bar = document.getElementById('seg-bar')!;
+  const header = document.querySelector<HTMLElement>('.header')!;
+  const charts = document.getElementById('charts')!;
   const buttons = [...seg.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
   const shots = [...hero.querySelectorAll<HTMLElement>('.shot')];
 
@@ -93,15 +104,38 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
   };
 
   // The windows not shown load once the visitor reaches for the switcher or a
-  // window, so a visit that never switches does not pay for them.
-  const load = () => shots.forEach((s) => s.querySelector('img')!.setAttribute('loading', 'eager'));
-  for (const event of ['pointerenter', 'focusin'] as const) seg.addEventListener(event, load, { once: true });
-  hero.querySelector('.stack')!.addEventListener('pointerenter', load, { once: true });
+  // window, so a visit that never switches does not pay for them. Further down
+  // the page the windows are out of sight and can wait.
+  const load = () => {
+    if (bar.classList.contains('stuck')) return;
+    shots.forEach((s) => s.querySelector('img')!.setAttribute('loading', 'eager'));
+  };
+  for (const event of ['pointerenter', 'focusin'] as const) seg.addEventListener(event, load);
+  hero.querySelector('.stack')!.addEventListener('pointerenter', load);
 
   buttons.forEach((b) => b.addEventListener('click', () => { load(); show(b.dataset.agent!); }));
   // The window behind comes forward when clicked; the switcher does the same by keyboard.
   shots.forEach((s) => s.addEventListener('click', () => { if (s.dataset.place === 'behind') { load(); show(s.dataset.view!); } }));
-  seg.hidden = false;
+  slot.hidden = false;
+
+  // Sticky by hand: CSS's own stops at the end of the switcher's section, and
+  // this has to reach the end of the charts, where it is pushed off as they are.
+  const PAD = 8;
+  const follow = () => {
+    const top = header.offsetHeight;
+    const stuck = slot.getBoundingClientRect().top < top + PAD;
+    if (stuck !== bar.classList.contains('stuck')) {
+      slot.style.height = stuck ? `${slot.offsetHeight}px` : '';
+      bar.classList.toggle('stuck', stuck);
+    }
+    const push = stuck ? Math.min(0, charts.getBoundingClientRect().bottom - top - bar.offsetHeight) : 0;
+    bar.style.transform = push ? `translateY(${push}px)` : '';
+    // Off screen it must not take a Tab stop.
+    bar.style.visibility = push <= -bar.offsetHeight ? 'hidden' : '';
+  };
+  document.addEventListener('scroll', follow, { passive: true });
+  window.addEventListener('resize', follow);
+  follow();
 
   // ?agent=codex opens the page on that agent, so any view can be linked.
   const asked = new URLSearchParams(location.search).get('agent');
@@ -209,16 +243,27 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
     color: var(--accent-bright);
   }
 
+  .seg-slot {
+    margin-top: clamp(40px, 5vw, 60px);
+  }
+
   .hero-shots {
-    margin: clamp(40px, 5vw, 60px) 0 0;
+    margin: 22px 0 0;
   }
 
-  .hero-seg {
-    margin-bottom: 22px;
-  }
-
-  .hero-seg[hidden] {
-    display: none;
+  /* Under the header, and one with it: the same ground, across the window. */
+  .seg-bar.stuck {
+    position: fixed;
+    z-index: 40;
+    top: calc(var(--topbar-min-h) + 1px);
+    left: 0;
+    right: 0;
+    padding-block: 8px;
+    padding-inline: max(var(--gutter), calc((100% - var(--content-max)) / 2 + var(--gutter)));
+    background: var(--topbar-bg);
+    backdrop-filter: saturate(1.4) blur(14px);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    border-bottom: 1px solid var(--border);
   }
 
   .hero-seg button {
