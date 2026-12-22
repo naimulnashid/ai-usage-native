@@ -29,10 +29,10 @@
     <!-- The components, not the Microsoft.WindowsAppSDK meta-package: that also
          pulls in the AI, ML and Search components (onnxruntime, DirectML), which
          this app never calls and which more than doubled the build. -->
-    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.2" />
     <!-- The tray icon. The core package, not H.NotifyIcon.WinUI: that one
          depends on the 1.x Windows App SDK meta-package, which conflicts with
          the 2.x components above. -->
