@@ -3,13 +3,27 @@ import Icon from './Icon.astro';
 import Shot from './Shot.astro';
 import { screenshot } from '../lib/screenshots';
 import { LINKS } from '../lib/site';
+import '../styles/charts.css';
+import claudeMark from '../../../src/UsageApp/Assets/AgentMarks/claude-code.svg';
+import codexMark from '../../../src/UsageApp/Assets/AgentMarks/codex.svg';
+import antigravityMark from '../../../src/UsageApp/Assets/AgentMarks/antigravity.png';
+
+// In the app's rail order: it opens on All agents, so this does too. The next
+// one in the list stands behind the one in front.
+const views = [
+  { key: 'combined', name: 'All agents', mark: '/favicon.svg', shot: 'overview-combined', alt: "The All agents overview, in violet: estimated spend at API rates with each agent's share, tokens and runtime, then daily combined spend" },
+  { key: 'claude', name: 'Claude Code', mark: claudeMark.src, shot: 'overview-claude', alt: 'The Claude Code overview: total estimated spend, tokens and runtime, then daily combined spend' },
+  { key: 'codex', name: 'Codex', mark: codexMark.src, shot: 'overview-codex', alt: "The Codex overview, in Codex's green: total estimated spend, tokens and runtime, then daily spend" },
+  { key: 'antigravity', name: 'Antigravity', mark: antigravityMark.src, shot: 'overview-antigravity', alt: "The Antigravity overview, in Google's blue: total estimated spend, tokens and runtime, then daily spend" },
+];
+const place = (i: number) => (i === 0 ? 'front' : i === 1 ? 'behind' : undefined);
 
 const widths = [640, 960, 1280, 1600, 1920];
 // 90% of the container: 1480px less its gutters, or the window less them.
 const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px), calc(100vw - 32px)';
 ---
 
-<section class="hero" aria-labelledby="hero-title">
+<section class="hero" id="hero" data-front="combined" aria-labelledby="hero-title">
   <div class="container">
     <div class="hero-copy rise">
       <h1 id="hero-title"><span class="line">Claude Code, Codex and Antigravity usage,</span> <span class="line accent">counted on your own PC.</span></h1>
@@ -34,37 +48,101 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
     </div>
 
     <figure class="hero-shots rise" style="animation-delay: 80ms">
-      <div class="behind" data-agent="codex">
-        <Shot
-          class="frame"
-          shot={screenshot('overview-codex')}
-          alt="The Codex overview, in Codex's green: total estimated spend, tokens and runtime, then daily spend"
-          widths={widths}
-          sizes={sizes}
-          crop={16 / 10}
-        />
+      <!-- Hidden without JavaScript: the two windows below still show. -->
+      <div class="seg hero-seg" id="hero-seg" role="radiogroup" aria-label="Screenshot" hidden>
+        {
+          views.map((v, i) => (
+            <button type="button" role="radio" aria-checked={i === 0 ? 'true' : 'false'} data-agent={v.key}>
+              <span class={`seg-mark seg-mark-${v.key}`}><img src={v.mark} alt="" width="14" height="14" /></span>
+              {v.name}
+            </button>
+          ))
+        }
       </div>
-      <Shot
-        class="frame front"
-        shot={screenshot('overview-claude')}
-        alt="The Claude Code overview: total estimated spend, tokens and runtime, then daily combined spend"
-        widths={widths}
-        sizes={sizes}
-        crop={16 / 10}
-        eager
-      />
-      <figcaption>The overview for each agent. Every number shown is invented.</figcaption>
+      <div class="stack">
+        {
+          views.map((v, i) => (
+            <div class="shot" data-view={v.key} data-place={place(i)}>
+              <Shot class="frame" shot={screenshot(v.shot)} alt={v.alt} widths={widths} sizes={sizes} crop={16 / 10} eager={i === 0} />
+            </div>
+          ))
+        }
+      </div>
+      <figcaption>The overview for all agents and for each one. Every number shown is invented.</figcaption>
     </figure>
   </div>
 </section>
 
+<script>
+  const hero = document.getElementById('hero')!;
+  const seg = document.getElementById('hero-seg')!;
+  const buttons = [...seg.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+  const shots = [...hero.querySelectorAll<HTMLElement>('.shot')];
+
+  const show = (key: string) => {
+    const at = shots.findIndex((s) => s.dataset.view === key);
+    shots.forEach((s, i) => {
+      if (i === at) s.dataset.place = 'front';
+      else if (i === (at + 1) % shots.length) s.dataset.place = 'behind';
+      else delete s.dataset.place;
+    });
+    buttons.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.agent === key)));
+    hero.dataset.front = key;
+  };
+
+  // The windows not shown load once the visitor reaches for the switcher or a
+  // window, so a visit that never switches does not pay for them.
+  const load = () => shots.forEach((s) => s.querySelector('img')!.setAttribute('loading', 'eager'));
+  for (const event of ['pointerenter', 'focusin'] as const) seg.addEventListener(event, load, { once: true });
+  hero.querySelector('.stack')!.addEventListener('pointerenter', load, { once: true });
+
+  buttons.forEach((b) => b.addEventListener('click', () => { load(); show(b.dataset.agent!); }));
+  // The window behind comes forward when clicked; the switcher does the same by keyboard.
+  shots.forEach((s) => s.addEventListener('click', () => { if (s.dataset.place === 'behind') { load(); show(s.dataset.view!); } }));
+  seg.hidden = false;
+</script>
+
 <style>
+  /* Registered so the page's glow can fade from one agent's colour to the next. */
+  @property --glow-front {
+    syntax: '<color>';
+    inherits: false;
+    initial-value: transparent;
+  }
+
+  @property --glow-behind {
+    syntax: '<color>';
+    inherits: false;
+    initial-value: transparent;
+  }
+
+  .hero[data-front='combined'] {
+    --glow-front: var(--combined-glow);
+    --glow-behind: var(--claude-glow);
+  }
+
+  .hero[data-front='claude'] {
+    --glow-front: var(--claude-glow);
+    --glow-behind: var(--codex-glow);
+  }
+
+  .hero[data-front='codex'] {
+    --glow-front: var(--codex-glow);
+    --glow-behind: var(--antigravity-glow);
+  }
+
+  .hero[data-front='antigravity'] {
+    --glow-front: var(--antigravity-glow);
+    --glow-behind: var(--combined-glow);
+  }
+
   .hero {
+    transition: --glow-front var(--dur-slow) var(--ease), --glow-behind var(--dur-slow) var(--ease);
     padding-top: clamp(48px, 8vw, 96px);
     padding-bottom: clamp(56px, 8vw, 104px);
     background:
-      radial-gradient(900px 560px at 4% -12%, var(--claude-glow), transparent 70%),
-      radial-gradient(760px 560px at 100% 52%, var(--codex-glow), transparent 70%);
+      radial-gradient(900px 560px at 4% -12%, var(--glow-front), transparent 70%),
+      radial-gradient(760px 560px at 100% 52%, var(--glow-behind), transparent 70%);
   }
 
   /* Two lines on wide screens, one phrase each; phones wrap within them. */
@@ -125,24 +203,94 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
     color: var(--accent-bright);
   }
 
-  /* Claude Code's overview in front, Codex's behind it, raised and to the right. */
   .hero-shots {
+    margin: clamp(40px, 5vw, 60px) 0 0;
+  }
+
+  .hero-seg {
+    margin-bottom: 22px;
+  }
+
+  .hero-seg[hidden] {
+    display: none;
+  }
+
+  .hero-seg button {
+    font-size: 15px;
+    padding: 8px 16px;
+  }
+
+  /* Each button carries its agent, so this is that agent's colour. */
+  .hero-seg button[aria-checked='true'] {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .seg-mark {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--accent-dim);
+  }
+
+  /* OpenAI's mark is white, and its file is padded to twice the glyph. */
+  .seg-mark-codex {
+    background: #000000;
+  }
+
+  .seg-mark-codex img {
+    transform: scale(1.7);
+  }
+
+  /* The chosen window in front, the next one behind it, raised and to the right. */
+  .stack {
     position: relative;
-    margin-top: clamp(48px, 7vw, 76px);
     padding-top: clamp(28px, 4vw, 52px);
   }
 
-  .hero-shots :global(.front) {
-    position: relative;
+  .shot {
+    display: none;
     width: 90%;
   }
 
-  .behind {
+  .shot[data-place='front'] {
+    display: block;
+    position: relative;
+    z-index: 1;
+  }
+
+  .shot[data-place='behind'] {
+    display: block;
     position: absolute;
     top: 0;
     right: 0;
-    width: 90%;
     opacity: 0.9;
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* The front window slides and never fades: the one behind would show through it. */
+    .shot[data-place='front'] {
+      animation: shot-forward var(--dur-slow) var(--ease) backwards;
+    }
+
+    .shot[data-place='behind'] {
+      animation: shot-in var(--dur-slow) var(--ease) backwards;
+    }
+  }
+
+  @keyframes shot-forward {
+    from {
+      transform: translate(14px, -10px);
+    }
+  }
+
+  @keyframes shot-in {
+    from {
+      opacity: 0;
+    }
   }
 
   .hero-shots figcaption {
@@ -152,15 +300,15 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
   }
 
   @media (max-width: 640px) {
-    .behind {
+    .shot[data-place='behind'] {
       display: none;
     }
 
-    .hero-shots {
+    .stack {
       padding-top: 0;
     }
 
-    .hero-shots :global(.front) {
+    .shot[data-place='front'] {
       width: 100%;
     }
   }

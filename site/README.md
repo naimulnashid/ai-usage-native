@@ -15,6 +15,10 @@ Built on the **Onyx** design system.
 | Charts | `src/scripts/charts.js`: drawn from a fixed seed, so the same on every load and nobody's usage. Colours, rates and rules follow the app's (`src/UsageCore/View/ModelColors.cs`, `Providers.cs`, `Pricing/*.json`, `src/UsageApp/Charting/`) |
 | Screenshots | Imported from `docs/screenshots/` (`scripts\Capture-Readme.ps1`); Astro resizes them, crops the first screen of each, and serves the dark or light one by theme |
 
+The windows at the top are the four overviews, switched by agent and opening on
+All agents as the app does; only the two on show load until the visitor reaches
+for the switcher (`src/components/Hero.astro`).
+
 `?agent=codex` or `?agent=antigravity` opens the chart gallery on that agent.
 
 ## Build and preview

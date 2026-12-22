@@ -30,8 +30,8 @@ dotnet run --project (Join-Path $root 'src\UsageCli') -- demo-data | Out-Null
 if ($LASTEXITCODE) { throw 'demo-data failed.' }
 
 # The README shows the first four, each in both themes; the project site
-# (site/) shows the two first overviews in its hero, in whichever theme it is
-# viewed in.
+# (site/) shows all four overviews in its hero, one at a time, in whichever
+# theme it is viewed in.
 $pages = [ordered]@{
   'overview-claude' = 'claude,overview,0'
   'projects-claude' = 'claude,projects,0'
