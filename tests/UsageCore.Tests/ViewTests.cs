@@ -135,8 +135,8 @@ public class ViewTests
     public void AliasesPriceAJobTitleAsItsModel()
     {
         var pricing = Fixtures.Pricing(new Dictionary<string, string> { ["codex-auto-review"] = "cheap-model" });
-        Assert.Equal(pricing.Models["cheap-model"], AppConfig.GetRate(pricing, "codex-auto-review"));
-        Assert.Null(AppConfig.GetRate(pricing, "nothing"));
+        Assert.Equal(pricing.Models["cheap-model"], AppConfig.GetRate(pricing, "codex-auto-review", "2026-08-01"));
+        Assert.Null(AppConfig.GetRate(pricing, "nothing", "2026-08-01"));
     }
 
     [Fact]

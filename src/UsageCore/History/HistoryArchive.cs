@@ -397,20 +397,21 @@ public static class HistoryArchive
     }
 
     /// <summary>
-    /// A stored bucket priced at today's rates. The archive keeps the token
+    /// A stored day's bucket priced at the rates in use now, each model at its
+    /// rate on that day. The archive keeps the token
     /// counts, so a stored day can be priced again - without this, giving a new
     /// model a rate would fix every live day and leave its archived days at $0.
     /// A model with no rate now keeps what was stored.
     /// </summary>
     private static (Dictionary<string, UsageCell> PerModel, UsageCell Combined) Reprice(
-        Dictionary<string, UsageCell> perModel, UsageCell combined, PricingConfig? pricing)
+        Dictionary<string, UsageCell> perModel, UsageCell combined, PricingConfig? pricing, string date)
     {
         if (pricing is null) return (perModel, combined);
         var cells = new Dictionary<string, UsageCell>(StringComparer.Ordinal);
         double delta = 0;
         foreach (var (model, cell) in perModel)
         {
-            if (AppConfig.GetRate(pricing, model) is not { } rate)
+            if (AppConfig.GetRate(pricing, model, date) is not { } rate)
             {
                 cells[model] = cell;
                 continue;
@@ -449,7 +450,7 @@ public static class HistoryArchive
         var daily = archivedDates
             .Select(date =>
             {
-                var (perModel, combined) = Reprice(history.Days[date].PerModel, history.Days[date].Combined, pricing);
+                var (perModel, combined) = Reprice(history.Days[date].PerModel, history.Days[date].Combined, pricing, date);
                 return new DailyEntry { Date = date, PerModel = perModel, Combined = combined };
             })
             .ToList();
@@ -470,7 +471,7 @@ public static class HistoryArchive
                 {
                     if (dayProjects[date].TryGetValue(id, out var bucket))
                     {
-                        var (perModel, combined) = Reprice(bucket.PerModel, bucket.Combined, pricing);
+                        var (perModel, combined) = Reprice(bucket.PerModel, bucket.Combined, pricing, date);
                         projectDaily.Add(new DailyEntry { Date = date, PerModel = perModel, Combined = combined });
                     }
                 }

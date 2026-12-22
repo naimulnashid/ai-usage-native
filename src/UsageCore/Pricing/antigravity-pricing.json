@@ -13,7 +13,9 @@
 
   "_numbered": "Two models appear only by Antigravity's internal number: the app names them '(model N)'. Antigravity's own built-in config (in language_server.exe, read 2026-11-03) gives their roles: 'browser-subagent-model' is number 1018 and 'checkpoint_model' (which summarises a long conversation) is 1050. A model table in the same config maps them to Gemini 2.5 Pro and Gemini 2.5 Flash; that table also maps other numbers onto their family's, so the exact model is inferred, not confirmed. They are priced at those two models' rates. The browser row is a whole subagent run summed into one, not one prompt, so it carries no long-context tier: one would surcharge a total that no single request held.",
 
-  "_promotional": "Gemini 4 Argon's rates hold through 2026-11-30; from 2026-12-01 Google lists $4 input / $0.20 cached / $20 output. Gemini 3.7 Flash is not on Google's page (checked 2026-11-03): it is priced as Gemini 3.6 and 3.8 Flash, which share one rate, introductory through 2026-12-31, then $1.50 / $0.15 / $7.50.",
+  "_promotional": "Gemini 4 Argon's rates held through 2026-11-30; Google's page listed $4 input / $0.20 cached / $20 output from 2026-12-01 (read 2026-11-03; the page no longer lists the model on 2026-12-22). Gemini 3.7 Flash is not on Google's page: it is priced as Gemini 3.6 and 3.8 Flash, which share one rate, introductory through 2026-12-31, then $1.50 / $0.15 / $7.50 (confirmed 2026-12-22).",
+
+  "_changes": "`changes` lists a model's later rates, each `from` a day on (YYYY-MM-DD). It names only what changed. Every day is priced at the rate in force on it, so add a change here rather than editing the old rate.",
 
   "models": {
     "gemini-4-argon": {
@@ -21,7 +23,8 @@
       "cacheWrite5m": 0,
       "cacheWrite1h": 0,
       "cacheRead": 0.1,
-      "output": 10.0
+      "output": 10.0,
+      "changes": [{ "from": "2026-12-01", "input": 4.0, "cacheRead": 0.2, "output": 20.0 }]
     },
     "gemini-3.1-pro": {
       "input": 2.0,
@@ -36,7 +39,8 @@
       "cacheWrite5m": 0,
       "cacheWrite1h": 0,
       "cacheRead": 0.075,
-      "output": 3.75
+      "output": 3.75,
+      "changes": [{ "from": "2027-01-01", "input": 1.5, "cacheRead": 0.15, "output": 7.5 }]
     },
     "claude-opus-5-5": {
       "input": 4.0,

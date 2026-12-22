@@ -80,7 +80,7 @@ function mulberry32(seed) {
 }
 
 const DAY_MS = 86400000;
-const END = new Date(Date.UTC(2026, 9, 14)); // 2026-10-14, the screenshots' last day
+const END = new Date(Date.UTC(2026, 11, 22)); // 2026-12-22, the screenshots' last day
 const DAYS = 300;
 
 /** The fallback project palette (ProjectColors.cs), handed out in report order. */
@@ -92,6 +92,7 @@ const PROJECT_COLORS = ['#3B82F6', '#D946EF', '#0D9488', '#D97706', '#8B5CF6', '
   built-in cards', USD per million tokens. `writes` is the app's
   HasCacheWrites: only Claude Code logs cache writes; the other two log
   reasoning instead. `longNote` states a long-prompt tier under Model prices.
+  `changes` are a model's later rates, each from a day on.
 */
 const AGENTS = {
   claude: {
@@ -122,7 +123,7 @@ const AGENTS = {
     longNote: 'On GPT-5.6 Sol and GPT-6.1 Sol, a request whose prompt is over 272K tokens is billed at 2x input and cache and 1.5x output, for the whole request.',
     seed: 20261015,
     models: [
-      { id: 'gpt-5.6-sol', dark: '#0B6D55', light: '#074B3B', w: 0.58, rate: { input: 4, read: 0.4, output: 20 }, long: true },
+      { id: 'gpt-5.6-sol', dark: '#0B6D55', light: '#074B3B', w: 0.58, rate: { input: 4, read: 0.4, output: 20 }, changes: [{ from: '2026-11-22', input: 5, read: 0.5, output: 30 }], long: true },
       { id: 'codex-auto-review', dark: '#13C69A', light: '#0D8164', w: 0.12, rate: { input: 1.75, read: 0.175, output: 14 }, alias: 'gpt-5.3-codex' },
       { id: 'gpt-6.1-sol', dark: '#3FD2AC', light: '#0E8C6D', w: 0.30, rate: { input: 2, read: 0.1, output: 10 }, long: true },
     ],
@@ -145,8 +146,8 @@ const AGENTS = {
     models: [
       { id: 'Claude Opus 5.5 (High)', dark: '#0C58D4', light: '#0F326B', w: 0.10, rate: { input: 4, read: 0.2, output: 20 }, alias: 'claude-opus-5-5', noThinking: true },
       { id: 'Gemini 3.1 Pro', dark: '#2170F2', light: '#144494', w: 0.34, rate: { input: 2, read: 0.2, output: 12 }, long: true },
-      { id: 'Gemini 4 Argon (trial)', dark: '#5B95F5', light: '#1851AF', w: 0.26, rate: { input: 2, read: 0.1, output: 10 }, alias: 'gemini-4-argon' },
-      { id: 'Gemini 3.7 Flash', dark: '#8BB4F8', light: '#1C5DCA', w: 0.30, rate: { input: 0.75, read: 0.075, output: 3.75 } },
+      { id: 'Gemini 4 Argon (trial)', dark: '#5B95F5', light: '#1851AF', w: 0.26, rate: { input: 2, read: 0.1, output: 10 }, changes: [{ from: '2026-12-01', input: 4, read: 0.2, output: 20 }], alias: 'gemini-4-argon' },
+      { id: 'Gemini 3.7 Flash', dark: '#8BB4F8', light: '#1C5DCA', w: 0.30, rate: { input: 0.75, read: 0.075, output: 3.75 }, changes: [{ from: '2027-01-01', input: 1.5, read: 0.15, output: 7.5 }] },
     ],
     projects: [['Weather Widget', 52], ['Tide Table', 30], ['Bird Log', 18]],
     ramp: {
@@ -173,8 +174,11 @@ function add(a, b) {
   return a;
 }
 
-function costOf(m, c) {
-  const r = m.rate;
+/** A model's rate on a day: its first, then the latest change by then, as the app's GetRate. */
+const rateOn = (m, date) => (m.changes ?? []).reduce((r, { from, ...rate }) => (from <= date.toISOString().slice(0, 10) ? { ...r, ...rate } : r), m.rate);
+
+function costOf(m, c, date) {
+  const r = rateOn(m, date);
   return (c.input * r.input + c.output * r.output + c.read * r.read + c.w5 * (r.w5 ?? 0) + c.w1 * (r.w1 ?? 0)) / 1e6;
 }
 
@@ -227,7 +231,7 @@ function build(key) {
             c.read = n * (40000 + rnd() * 70000);
           }
           for (const f of ['input', 'output', 'read', 'w5', 'w1', 'reasoning']) c[f] = Math.round(c[f]);
-          c.cost = costOf(m, c);
+          c.cost = costOf(m, c, date);
           c.runtime = n * (25 + rnd() * 45);
           add(day.perModel[mi], c);
           add(proj.perModel[mi], c);
@@ -454,12 +458,12 @@ function drawCards(d) {
   const cards = [
     ['Sessions', 'sessions', count(d.sessions), `${count(d.sessions - d.subagents)} top-level · ${count(d.subagents)} ${d.cfg.sub}`, 'Each transcript file is a session; subagent files are counted apart.'],
     [d.cfg.Noun, 'messages', count(c.msgs), 'de-duplicated API calls', 'Each API call counted once, however many times it was written to disk.'],
-    ['Longest chat', 'hourglass', duration(d.longestChat), `Sep 18 · ${d.projects[1].name}`, 'The most active runtime in one chat, measured like total runtime, not first-to-last wall clock.'],
+    ['Longest chat', 'hourglass', duration(d.longestChat), `18 Nov · ${d.projects[1].name}`, 'The most active runtime in one chat, measured like total runtime, not first-to-last wall clock.'],
     ['Top model', 'model', `<span class="mdot" style="background:${modelColor(top)}"></span><span class="accent-text">${esc(top.id)}</span>`, 'by total tokens', null],
     ['Input tokens', 'input', tokens(c.input), 'uncached prompt', 'Prompt tokens charged at the full input rate. Anything served from cache is counted under Cached tokens instead.'],
     ['Output tokens', 'output', tokens(c.output), codex ? `incl. ${tokens(c.reasoning)} reasoning` : 'generated', codex ? 'Reasoning tokens are part of output, so they are not added again.' : null],
     ['Cached tokens', 'cache', tokens(cached), codex ? 'read from cache' : `${tokens(c.read)} read · ${tokens(c.w5 + c.w1)} written`, null],
-    ['Peak tokens', 'peak', tokens(d.peakTokens), `Oct 2 · ${d.projects[0].name}`, 'The heaviest single chat, with the subagent threads it spawned folded in.'],
+    ['Peak tokens', 'peak', tokens(d.peakTokens), `2 Dec · ${d.projects[0].name}`, 'The heaviest single chat, with the subagent threads it spawned folded in.'],
     ['Active days', 'calendar', count(d.activeDays), 'days with any usage', null],
     ['Current streak', 'flame', `${d.current}d`, 'consecutive days', 'Consecutive active days ending today. Resets once a full day passes with no usage.'],
     ['Longest streak', 'trophy', `${d.longest}d`, 'consecutive days', null],
@@ -812,7 +816,7 @@ function drawPrices(d) {
   const codex = !d.cfg.writes;
   const fields = codex ? [['input', 'Input'], ['read', 'Cached input'], ['output', 'Output']]
     : [['input', 'Input'], ['w5', 'Write 5m'], ['w1', 'Write 1h'], ['read', 'Cache read'], ['output', 'Output']];
-  const byDefault = d.cfg.models.map((m) => ({ id: m.id, color: modelColor(m), rate: priceEdits[d.key][m.id]?.rate ?? m.rate, long: m.long }));
+  const byDefault = d.cfg.models.map((m) => ({ id: m.id, color: modelColor(m), rate: priceEdits[d.key][m.id]?.rate ?? rateOn(m, END), long: m.long }));
   const preview = d.cfg.preview;
   const pe = priceEdits[d.key][preview];
   byDefault.push({ id: preview, color: isLight() ? '#8C909B' : '#9C7A6C', rate: pe?.rate ?? null, unpriced: !pe?.rate });
@@ -826,10 +830,17 @@ function drawPrices(d) {
   const editRow = rows.find((r) => r.id === editing);
   const swatches = d.cfg.swatches[isLight() ? 'light' : 'dark'];
   const reorder = priceOrder[d.key].length ? '<div class="note"><button type="button" class="tbl-btn" data-act="order">Default order</button></div>' : '';
+  // A changed price is said under the table, unless the visitor has set their own.
+  const three = (r) => `${money(r.input)}, ${money(r.read)}, ${money(r.output)}`;
+  const stamp = (t) => { const x = new Date(t); return `${fmtDay(x)} ${x.getUTCFullYear()}`; };
+  const dated = d.cfg.models.filter((m) => m.changes && !priceEdits[d.key][m.id]?.rate).map((m) => {
+    const until = stamp(Date.parse(m.changes[0].from) - DAY_MS);
+    return `<div class="note">${esc(m.id)}: ${money(m.rate.input)} input, ${money(m.rate.read)} cached, ${money(m.rate.output)} output until ${until}; ${m.changes.map((c) => `${three(c)} from ${stamp(Date.parse(c.from))}`).join('; ')}. Each day is priced at its own rate.</div>`;
+  }).join('');
   el.innerHTML = `<div class="table-wrap"><table>
       <thead><tr><th>Model</th>${fields.map(([, h]) => `<th class="num">${h}</th>`).join('')}<th></th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    <div class="note">${d.cfg.longNote ? esc(d.cfg.longNote) : 'USD per million tokens.'}</div>${reorder}
+    <div class="note">${d.cfg.longNote ? esc(d.cfg.longNote) : 'USD per million tokens.'}</div>${dated}${reorder}
     <div class="editor" ${editRow ? '' : 'hidden'}>
       ${editRow ? `<label class="name-field">Name<input type="text" maxlength="60" data-name value="${esc(name(editRow))}" placeholder="${esc(editRow.id)}"></label>
       <h4>Price for ${esc(editRow.id)}, USD per million tokens</h4>

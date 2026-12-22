@@ -37,7 +37,8 @@ public static class UsageService
             _ => throw new ArgumentOutOfRangeException(nameof(provider)),
         };
         var report = useArchive ? HistoryArchive.WithHistory(parsed, pricing: pricing, projectConfig: projects) : parsed;
-        report.ModelRates = ModelSettings.DescribeRates(card, custom, report.Global.PerModel.Keys);
+        report.ModelRates = ModelSettings.DescribeRates(card, custom, report.Global.PerModel.Keys,
+            Dates.LocalDate(report.GeneratedAt.ToUnixTimeMilliseconds(), report.Settings.LocalUtcOffsetHours));
         return report;
     }
 }

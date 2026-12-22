@@ -3,13 +3,15 @@
 
   "currency": "USD",
   "unit": "per_million_tokens",
-  "lastVerified": "2026-10-07",
+  "lastVerified": "2026-12-22",
 
-  "_buckets": "`cacheRead` is OpenAI's cached-input rate - a tenth of the input rate on GPT-5.6 Sol and GPT-5.3 Codex, a twentieth on GPT-6.1 Sol. `input` is charged on the UNCACHED remainder only: the parser subtracts cached_input_tokens out of input_tokens, which OpenAI reports as a total including cache hits. Cache writes: OpenAI bills them at 1.25x input on its newer models (GPT-5.6 Sol, GPT-6.1 Sol), and GPT-5.3 Codex lists none, so its write rates are 0. OpenAI has one write rate with no TTL split, so both cacheWrite entries carry it. Codex has logged cache_write_input_tokens as 0 on every event seen, so these rates change no figure today - they are here so one does if that ever changes.",
+  "_buckets": "`cacheRead` is OpenAI's cached-input rate - a tenth of the input rate on GPT-5.6 Sol and GPT-5.3 Codex, a twentieth on GPT-6.1 Sol. `input` is charged on the UNCACHED remainder only: the parser subtracts cached_input_tokens out of input_tokens, which OpenAI reports as a total including cache hits. Cache writes: OpenAI bills them at 1.25x input on its newer models (GPT-5.6 Sol, GPT-6.1 Sol), and GPT-5.3 Codex lists none, so its write rates are 0. OpenAI now lists two lifetimes, 30 minutes at 1.25x and 12 hours at 2.5x (checked 2026-12-22); Codex says nothing of which it would use, so both cacheWrite entries carry the 30-minute rate. Codex has logged cache_write_input_tokens as 0 on every event seen, so these rates change no figure today - they are here so one does if that ever changes.",
 
   "_longContext": "OpenAI bills a request whose prompt is over 272K input tokens (cached included) at 2x the input and cache rates and 1.5x the output rate, for the whole request. `longContext` on a model carries that rule; the parser decides each request from its own prompt size. GPT-5.3 Codex lists no long-context tier.",
 
-  "_promotional": "GPT-5.6 Sol's rates are promotional, 'at least through November 21, 2026' per OpenAI. Re-check after that date; the standard rates were $5 / $0.50 cached / $30 output.",
+  "_promotional": "GPT-5.6 Sol was promotional 'at least through November 21, 2026' per OpenAI. Its page listed the standard rates, with no promotion, on 2026-12-22 (https://developers.openai.com/api/docs/pricing); the day it ended is inferred as the last one promised.",
+
+  "_changes": "`changes` lists a model's later rates, each `from` a day on (YYYY-MM-DD). It names only what changed. Every day is priced at the rate in force on it, so add a change here rather than editing the old rate.",
 
   "_fastMode": "Fast/priority mode doubles these rates. Codex does not record whether a turn ran in fast mode, so everything is priced at standard speed; heavy fast-mode use would run higher than shown.",
 
@@ -20,7 +22,10 @@
       "cacheWrite1h": 5.0,
       "cacheRead": 0.4,
       "output": 20.0,
-      "longContext": { "aboveInputTokens": 272000, "inputMultiplier": 2, "outputMultiplier": 1.5 }
+      "longContext": { "aboveInputTokens": 272000, "inputMultiplier": 2, "outputMultiplier": 1.5 },
+      "changes": [
+        { "from": "2026-11-22", "input": 5.0, "cacheWrite5m": 6.25, "cacheWrite1h": 6.25, "cacheRead": 0.5, "output": 30.0 }
+      ]
     },
     "gpt-5.3-codex": {
       "input": 1.75,

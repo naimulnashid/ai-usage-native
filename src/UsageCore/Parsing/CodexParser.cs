@@ -194,13 +194,13 @@ public static partial class CodexParser
             foreach (var ev in record.Events)
             {
                 if (!sessionModels.Contains(ev.Model)) sessionModels.Add(ev.Model);
-                var rate = AppConfig.GetRate(pricing, ev.Model);
+                var date = ev.TimestampMs is { } t ? Dates.LocalDate(t, settings.LocalUtcOffsetHours) : Dates.UnknownDate;
+                var rate = AppConfig.GetRate(pricing, ev.Model, date);
                 if (rate is null) unpriced.Add(ev.Model);
                 var tokens = WithLongContext(ev, rate?.LongContext);
                 if (tokens.LongContext is not null) diagnostics.LongContextRequests++;
                 var cost = AppConfig.CostOf(tokens, rate);
 
-                var date = ev.TimestampMs is { } t ? Dates.LocalDate(t, settings.LocalUtcOffsetHours) : Dates.UnknownDate;
                 var projectId = ResolveProject(ev.Cwd ?? record.Cwd);
                 sessionProject ??= projectId;
 

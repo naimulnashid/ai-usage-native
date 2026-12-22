@@ -116,11 +116,11 @@ public class ModelSettingsTests
         var card = Pricing(new Dictionary<string, string> { ["review-bot"] = "cheap-model" });
         var custom = new Dictionary<string, ModelRate> { ["brand-new"] = Rate, ["test-model"] = Rate };
         var pricing = ModelSettings.WithCustomRates(card, custom);
-        Assert.Equal(Rate, AppConfig.GetRate(pricing, "brand-new"));
-        Assert.Equal(Rate, AppConfig.GetRate(pricing, "test-model"));
+        Assert.Equal(Rate, AppConfig.GetRate(pricing, "brand-new", "2026-08-01"));
+        Assert.Equal(Rate, AppConfig.GetRate(pricing, "test-model", "2026-08-01"));
         Assert.False(card.Models.ContainsKey("brand-new"));
 
-        var rates = ModelSettings.DescribeRates(card, custom, ["brand-new", "test-model", "cheap-model", "review-bot", "nobody"]);
+        var rates = ModelSettings.DescribeRates(card, custom, ["brand-new", "test-model", "cheap-model", "review-bot", "nobody"], "2026-08-01");
         Assert.Equal(new ModelRateInfo(Rate, RateSource.Custom, null, false), rates["brand-new"]);
         Assert.True(rates["test-model"].OnCard);
         Assert.Equal(RateSource.Card, rates["cheap-model"].Source);
@@ -226,11 +226,11 @@ public class ModelSettingsTests
         var card = Pricing(new Dictionary<string, string> { ["review-bot"] = "cheap-model" });
         card.Models["cheap-model"] = card.Models["cheap-model"] with { LongContext = tier };
         var pricing = ModelSettings.WithCustomRates(card, new Dictionary<string, ModelRate> { ["cheap-model"] = Rate, ["review-bot"] = Rate, ["brand-new"] = Rate });
-        Assert.Equal(Rate with { LongContext = tier }, AppConfig.GetRate(pricing, "cheap-model"));
-        Assert.Equal(Rate with { LongContext = tier }, AppConfig.GetRate(pricing, "review-bot"));
-        Assert.Equal(Rate, AppConfig.GetRate(pricing, "brand-new"));
+        Assert.Equal(Rate with { LongContext = tier }, AppConfig.GetRate(pricing, "cheap-model", "2026-08-01"));
+        Assert.Equal(Rate with { LongContext = tier }, AppConfig.GetRate(pricing, "review-bot", "2026-08-01"));
+        Assert.Equal(Rate, AppConfig.GetRate(pricing, "brand-new", "2026-08-01"));
         // The table describes the rate the parse charges, tier included.
-        var described = ModelSettings.DescribeRates(card, new Dictionary<string, ModelRate> { ["cheap-model"] = Rate }, ["cheap-model"]);
+        var described = ModelSettings.DescribeRates(card, new Dictionary<string, ModelRate> { ["cheap-model"] = Rate }, ["cheap-model"], "2026-08-01");
         Assert.Equal(Rate with { LongContext = tier }, described["cheap-model"].Rate);
     }
 
@@ -354,5 +354,83 @@ public class ModelSettingsTests
         Assert.Equal(0, history.Days["2026-08-01"].Combined.CostUsd);
         // And the project's day-derived activity follows the archive.
         Assert.Equal(2, restored.Projects[0].Activity?.ActiveDays);
+    }
+
+    /// <summary>One model at $10 / $50, then $20 / $100 from 2026-08-02 with its cache rate left as it was.</summary>
+    private static PricingConfig Dated() => AppConfig.ParsePricing("""
+        { "models": { "test-model": { "input": 10, "cacheRead": 1, "output": 50,
+            "longContext": { "aboveInputTokens": 5000000, "inputMultiplier": 2, "outputMultiplier": 1.5 },
+            "changes": [
+              { "from": "2026-09-01", "output": 7 },
+              { "from": "2026-08-02", "input": 20, "output": 100 },
+              { "from": "02/08/2026", "input": 999 },
+              { "input": 999 } ] } },
+          "aliases": { "review-bot": "test-model" } }
+        """, "test")!;
+
+    [Fact]
+    public void ADayIsPricedAtTheRateInForceOnIt()
+    {
+        var card = Dated();
+        Assert.Equal(10, AppConfig.GetRate(card, "test-model", "2026-08-01")!.Input);
+        Assert.Equal(20, AppConfig.GetRate(card, "test-model", "2026-08-02")!.Input);
+        Assert.Equal(20, AppConfig.GetRate(card, "review-bot", "2026-08-31")!.Input);
+        // A change names only what changed; the rest, the tier included, carries over.
+        var last = AppConfig.GetRate(card, "test-model", "2026-12-31")!;
+        Assert.Equal((20d, 1d, 7d), (last.Input, last.CacheRead, last.Output));
+        Assert.Equal(new LongContextRule(5_000_000, 2, 1.5), last.LongContext);
+        Assert.Equal(10, AppConfig.GetRate(card, "test-model", Dates.UnknownDate)!.Input);
+        // The two entries with no valid date are ignored.
+        Assert.Equal(["2026-08-02", "2026-09-01"], card.Changes["test-model"].Select(c => c.From));
+    }
+
+    [Fact]
+    public void ACustomRateHoldsForEveryDay_AndTheTableShowsTodaysRateWithItsSchedule()
+    {
+        var card = Dated();
+        var custom = new Dictionary<string, ModelRate> { ["test-model"] = Rate };
+        var pricing = ModelSettings.WithCustomRates(card, custom);
+        Assert.Equal(3, AppConfig.GetRate(pricing, "test-model", "2026-08-01")!.Input);
+        Assert.Equal(3, AppConfig.GetRate(pricing, "test-model", "2026-12-31")!.Input);
+        Assert.Null(ModelSettings.DescribeRates(card, custom, ["test-model"], "2026-08-05")["test-model"].Schedule);
+
+        var info = ModelSettings.DescribeRates(card, new Dictionary<string, ModelRate>(), ["review-bot"], "2026-08-05")["review-bot"];
+        Assert.Equal(20, info.Rate!.Input);
+        Assert.Equal(["", "2026-08-02", "2026-09-01"], info.Schedule!.Select(s => s.From));
+    }
+
+    [Fact]
+    public void AParseAndAnArchivedDayAreBothPricedByDate()
+    {
+        using var tmp = new TempDir();
+        WriteLines(tmp.Combine("sessions", "2026", "08", "01", Fixtures.Rollout("00000000-0000-0000-0000-00000000000a")),
+            SessionMeta("2026-08-01T10:00:00Z", "/home/you/projects/my-app"),
+            TurnContext("2026-08-01T10:00:00Z", "test-model"),
+            TokenCount(new Totals("2026-08-01T10:00:10Z", 1_000_000, 0, 1_000_000)),
+            TokenCount(new Totals("2026-08-02T10:00:10Z", 2_000_000, 0, 2_000_000)));
+        var card = Dated();
+        var report = CodexParser.Parse(Options(tmp.Path, card));
+        Assert.Equal([60d, 120d], report.Daily.OrderBy(d => d.Date, StringComparer.Ordinal).Select(d => Math.Round(d.Combined.CostUsd, 9)));
+
+        // Stored at another price altogether: the archive's days are priced again, each by its own date.
+        var flat = CodexParser.Parse(Options(tmp.Path, Pricing()));
+        var history = HistoryArchive.Merge(new HistoryFile(), flat, DateTimeOffset.UnixEpoch);
+        var applied = HistoryArchive.Apply(flat, history, 0, card);
+        Assert.Equal(180, applied.Global.Combined.CostUsd, 9);
+        Assert.Equal(180, applied.Projects[0].Combined.CostUsd, 9);
+    }
+
+    [Fact]
+    public void TheBuiltInCardsDateTheirChanges()
+    {
+        var none = Path.Combine(Path.GetTempPath(), "no-such-dir");
+        var codex = AppConfig.LoadPricing(ProviderId.Codex, none);
+        Assert.Equal(20, AppConfig.GetRate(codex, "gpt-5.6-sol", "2026-11-21")!.Output);
+        Assert.Equal(new ModelRate(5, 6.25, 6.25, 0.5, 30, new LongContextRule(272_000, 2, 1.5)), AppConfig.GetRate(codex, "gpt-5.6-sol", "2026-11-22"));
+        var antigravity = AppConfig.LoadPricing(ProviderId.Antigravity, none);
+        Assert.Equal(10, AppConfig.GetRate(antigravity, "gemini-4-argon-trial", "2026-11-30")!.Output);
+        Assert.Equal(20, AppConfig.GetRate(antigravity, "gemini-4-argon-trial", "2026-12-01")!.Output);
+        Assert.Equal(3.75, AppConfig.GetRate(antigravity, "gemini-3.7-flash", "2026-12-31")!.Output);
+        Assert.Equal(7.5, AppConfig.GetRate(antigravity, "gemini-3.7-flash", "2027-01-01")!.Output);
     }
 }

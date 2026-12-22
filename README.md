@@ -222,7 +222,10 @@ shape of the built-in ones, [`pricing.json`](src/UsageCore/Pricing/pricing.json)
 (Claude Code), [`codex-pricing.json`](src/UsageCore/Pricing/codex-pricing.json)
 and [`antigravity-pricing.json`](src/UsageCore/Pricing/antigravity-pricing.json); a card in
 `config\` replaces the built-in one wholesale, so to price one model, use the
-Model prices table instead.
+Model prices table instead. When a price changes, give the model a `changes`
+list, as [`codex-pricing.json`](src/UsageCore/Pricing/codex-pricing.json) does
+for GPT-5.6 Sol, rather than editing the old rate: each day is priced at the
+rate in force on it.
 
 Two environment variables move the transcript folders the app reads, as they
 do for the agents themselves: `CLAUDE_CONFIG_DIR` and `CODEX_HOME`.
@@ -305,7 +308,8 @@ Antigravity reads no such variable, so the app has its own:
 - **Model prices**, the last panel on the overview, lists
   each model's rate. **Set price** (or **Edit**) gives a model the rate card
   does not know yet a price of its own: it wins over the card, and every figure
-  is recomputed with it, archived days included. The same editor renames the
+  is recomputed with it, archived days included. A price the vendor has changed
+  is noted under the table, and each day keeps the one that applied to it. The same editor renames the
   model everywhere it is shown and picks its colour from shades of the agent's
   accent. Drag a row by its handle to reorder the table; **Default order** puts
   the dearest first again.
@@ -359,8 +363,9 @@ all of the usage would cost at API rates, not as money spent.
   Gemini 2.5 Flash, which Antigravity's own settings point to (the rate card
   says how they were identified). Any other number shows as `(model N)`,
   unpriced, until you give it a price.
-  Gemini 4 Argon and Gemini 3.7 Flash are on introductory rates; the rate card
-  says until when.
+- **A price change follows your day, not the vendor's.** The card dates each
+  change, and a day is the app's own, so a few hours around a change can be
+  priced at the other rate.
 
 ## Tech stack and architecture
 

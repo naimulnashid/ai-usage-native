@@ -6,6 +6,7 @@ using UsageApp.Theme;
 using UsageCore;
 using UsageCore.Config;
 using UsageCore.Model;
+using UsageCore.Parsing;
 using UsageCore.View;
 
 namespace UsageApp.Views;
@@ -92,12 +93,18 @@ public static class ModelPrices
             .Where(r => r.Info.Rate?.LongContext is not null)
             .GroupBy(r => r.Info.Rate!.LongContext!)
             .ToList();
-        if (tiers.Count == 0 && settings.Order.Count == 0) return table.Build();
+        // Nor do they when the price has changed or is about to: earlier days keep theirs.
+        var dated = rows.Where(r => r.Info.Schedule is not null).ToList();
+        if (tiers.Count == 0 && dated.Count == 0 && settings.Order.Count == 0) return table.Build();
         var stack = new StackPanel { Spacing = 12 };
         stack.Children.Add(table.Build());
         foreach (var tier in tiers)
         {
             stack.Children.Add(Ui.Text(LongContextSentence(tier.Key, tier.Select(r => Format.Model(r.Model)).ToList()), TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
+        }
+        foreach (var (model, info) in dated)
+        {
+            stack.Children.Add(Ui.Text(ScheduleSentence(Format.Model(model), info.Schedule!), TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
         }
         if (settings.Order.Count > 0)
         {
@@ -128,6 +135,16 @@ public static class ModelPrices
         var above = rule.AboveInputTokens >= 1000 ? $"{Rate(rule.AboveInputTokens / 1000d)}K" : rule.AboveInputTokens.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var names = models.Count > 1 ? $"{string.Join(", ", models.Take(models.Count - 1))} and {models[^1]}" : models[0];
         return $"{names}: a request whose prompt is over {above} tokens is billed at {Rate(rule.InputMultiplier)}× the input and cache rates and {Rate(rule.OutputMultiplier)}× output.";
+    }
+
+    /// <summary>"GPT-5.6 Sol: $4 input, $0.4 cached, $20 output until 21 Nov 2026; $5, $0.5, $30 from 22 Nov 2026. Each day is priced at its own rate."</summary>
+    public static string ScheduleSentence(string model, IReadOnlyList<DatedRate> schedule)
+    {
+        static string Three(ModelRate r) => $"${Rate(r.Input)}, ${Rate(r.CacheRead)}, ${Rate(r.Output)}";
+        var first = schedule[0].Rate;
+        var until = Dates.ToKey(Dates.ToDate(schedule[1].From).AddDays(-1));
+        var later = string.Join("; ", schedule.Skip(1).Select(c => $"{Three(c.Rate)} from {Format.DateStamp(c.From)}"));
+        return $"{model}: ${Rate(first.Input)} input, ${Rate(first.CacheRead)} cached, ${Rate(first.Output)} output until {Format.DateStamp(until)}; {later}. Each day is priced at its own rate.";
     }
 
     /// <summary>Up to four decimals, no trailing zeros: 0.175, 3.75, 25.</summary>

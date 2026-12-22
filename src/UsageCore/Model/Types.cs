@@ -55,11 +55,21 @@ public readonly record struct PricedTokens(long Input, long Output, long CacheRe
         CacheWrite1h + other.CacheWrite1h);
 }
 
+/// <summary>A rate from a day on (a day key, inclusive).</summary>
+public sealed record DatedRate(string From, ModelRate Rate);
+
 public sealed class PricingConfig
 {
     public string Currency { get; init; } = "USD";
     public string? LastVerified { get; init; }
+    /// <summary>Each model's rate: its first one, when <see cref="Changes"/> gives it later ones.</summary>
     public Dictionary<string, ModelRate> Models { get; init; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A model's later rates, earliest first. A day is priced at the rate in
+    /// force on it, so a price that changes leaves the days before it alone.
+    /// </summary>
+    public Dictionary<string, List<DatedRate>> Changes { get; init; } = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Model strings seen in transcripts that are PRICED as another entry without
@@ -478,5 +488,7 @@ public enum RateSource
     None,
 }
 
+/// <param name="Rate">The rate in force today.</param>
 /// <param name="OnCard">True when the card has a rate of its own, so a custom rate can be reset to it.</param>
-public sealed record ModelRateInfo(ModelRate? Rate, RateSource Source, string? AliasOf, bool OnCard);
+/// <param name="Schedule">Every rate the card gives it, when there is more than one; the first has an empty <c>From</c>. Null under a custom rate, which holds for every day.</param>
+public sealed record ModelRateInfo(ModelRate? Rate, RateSource Source, string? AliasOf, bool OnCard, IReadOnlyList<DatedRate>? Schedule = null);

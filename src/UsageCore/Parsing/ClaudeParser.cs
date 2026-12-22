@@ -231,11 +231,10 @@ public static partial class ClaudeParser
                 var model = record.LineModel ?? currentModel ?? "(unknown)";
                 if (!sessionModels.Contains(model)) sessionModels.Add(model);
 
-                var rate = AppConfig.GetRate(pricing, model);
+                var date = record.TimestampMs is { } t ? Dates.LocalDate(t, settings.LocalUtcOffsetHours) : Dates.UnknownDate;
+                var rate = AppConfig.GetRate(pricing, model, date);
                 if (rate is null) unpriced.Add(model);
                 var cost = AppConfig.CostOf(tokens, rate);
-
-                var date = record.TimestampMs is { } t ? Dates.LocalDate(t, settings.LocalUtcOffsetHours) : Dates.UnknownDate;
                 if (record.TimestampMs is { } t2 && Dates.LocalHour(t2, settings.LocalUtcOffsetHours) is { } hour)
                 {
                     acc.AddHour(file.ProjectId, hour);

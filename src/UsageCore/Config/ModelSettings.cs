@@ -241,12 +241,19 @@ public static class ModelSettings
     {
         if (custom.Count == 0) return card;
         var models = new Dictionary<string, ModelRate>(card.Models, StringComparer.Ordinal);
-        foreach (var (model, rate) in custom) models[model] = KeepCardTier(card, model, rate);
+        // A rate the user set holds for every day, so the card's dated ones go.
+        var changes = new Dictionary<string, List<DatedRate>>(card.Changes, StringComparer.Ordinal);
+        foreach (var (model, rate) in custom)
+        {
+            models[model] = KeepCardTier(card, model, rate);
+            changes.Remove(model);
+        }
         return new PricingConfig
         {
             Currency = card.Currency,
             LastVerified = card.LastVerified,
             Models = models,
+            Changes = changes,
             Aliases = card.Aliases,
             Source = card.Source,
         };
@@ -260,7 +267,7 @@ public static class ModelSettings
     /// tiered models than the parse charges.
     /// </summary>
     private static ModelRate KeepCardTier(PricingConfig card, string model, ModelRate rate) =>
-        AppConfig.GetRate(card, model)?.LongContext is { } tier ? rate with { LongContext = tier } : rate;
+        AppConfig.CardKey(card, model) is { } key && card.Models[key].LongContext is { } tier ? rate with { LongContext = tier } : rate;
 
     public static PricingConfig LoadEffectivePricing(ProviderId provider) =>
         WithCustomRates(AppConfig.LoadPricing(provider), Load(provider).Pricing);
@@ -273,17 +280,21 @@ public static class ModelSettings
     public static Dictionary<string, ModelRateInfo> DescribeRates(
         PricingConfig card,
         IReadOnlyDictionary<string, ModelRate> custom,
-        IEnumerable<string> models)
+        IEnumerable<string> models,
+        string today)
     {
         var result = new Dictionary<string, ModelRateInfo>(StringComparer.Ordinal);
         foreach (var model in models)
         {
-            var cardRate = AppConfig.GetRate(card, model);
+            var cardRate = AppConfig.GetRate(card, model, today);
+            var schedule = AppConfig.CardKey(card, model) is { } key && card.Changes.TryGetValue(key, out var changes)
+                ? (IReadOnlyList<DatedRate>)[new DatedRate("", card.Models[key]), .. changes]
+                : null;
             var onCard = cardRate is not null;
             card.Aliases.TryGetValue(model, out var aliasOf);
             if (custom.TryGetValue(model, out var own)) result[model] = new ModelRateInfo(KeepCardTier(card, model, own), RateSource.Custom, null, onCard);
-            else if (card.Models.TryGetValue(model, out var direct)) result[model] = new ModelRateInfo(direct, RateSource.Card, null, onCard);
-            else if (aliasOf is not null && cardRate is not null) result[model] = new ModelRateInfo(cardRate, RateSource.Alias, aliasOf, onCard);
+            else if (card.Models.ContainsKey(model)) result[model] = new ModelRateInfo(cardRate, RateSource.Card, null, onCard, schedule);
+            else if (aliasOf is not null && cardRate is not null) result[model] = new ModelRateInfo(cardRate, RateSource.Alias, aliasOf, onCard, schedule);
             else result[model] = new ModelRateInfo(null, RateSource.None, null, onCard);
         }
         return result;

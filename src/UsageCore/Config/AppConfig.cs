@@ -65,6 +65,7 @@ public static class AppConfig
             if (!Guards.TryObject(root, "models", out var models)) return null;
 
             var rates = new Dictionary<string, ModelRate>(StringComparer.Ordinal);
+            var changes = new Dictionary<string, List<DatedRate>>(StringComparer.Ordinal);
             foreach (var model in models.EnumerateObject())
             {
                 if (model.Name.StartsWith('_') || model.Value.ValueKind != JsonValueKind.Object) continue;
@@ -75,6 +76,7 @@ public static class AppConfig
                     Rate(model.Value, "cacheRead"),
                     Rate(model.Value, "output"),
                     LongContext(model.Value));
+                if (Changes(model.Value, rates[model.Name]) is { Count: > 0 } later) changes[model.Name] = later;
             }
 
             var aliases = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -94,6 +96,7 @@ public static class AppConfig
                 Currency = Guards.StringField(root, "currency") ?? "USD",
                 LastVerified = Guards.StringField(root, "lastVerified"),
                 Models = rates,
+                Changes = changes,
                 Aliases = aliases,
                 Source = source,
             };
@@ -115,6 +118,33 @@ public static class AppConfig
         var input = Rate(tier, "inputMultiplier");
         var output = Rate(tier, "outputMultiplier");
         return above > 0 && input >= 1 && output >= 1 ? new LongContextRule((long)above, input, output) : null;
+    }
+
+    /// <summary>
+    /// A model's <c>changes</c>: later rates, each from a day on. One names only
+    /// what changed, and the rest (the long-context tier included) carries over
+    /// from the rate before it. An entry with no valid date is ignored.
+    /// </summary>
+    private static List<DatedRate> Changes(JsonElement model, ModelRate first)
+    {
+        var result = new List<DatedRate>();
+        if (!model.TryGetProperty("changes", out var list) || list.ValueKind != JsonValueKind.Array) return result;
+        var entries = list.EnumerateArray()
+            .Where(e => e.ValueKind == JsonValueKind.Object)
+            .Select(e => (Entry: e, From: Guards.StringField(e, "from")))
+            .Where(e => e.From is not null && DateOnly.TryParseExact(e.From, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _))
+            .OrderBy(e => e.From, StringComparer.Ordinal);
+        var rate = first;
+        foreach (var (entry, from) in entries)
+        {
+            double Or(string name, double before) =>
+                entry.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d) && d >= 0 ? d : before;
+            rate = new ModelRate(
+                Or("input", rate.Input), Or("cacheWrite5m", rate.CacheWrite5m), Or("cacheWrite1h", rate.CacheWrite1h),
+                Or("cacheRead", rate.CacheRead), Or("output", rate.Output), LongContext(entry) ?? rate.LongContext);
+            result.Add(new DatedRate(from!, rate));
+        }
+        return result;
     }
 
     private static double Rate(JsonElement obj, string name) =>
@@ -292,13 +322,29 @@ public static class AppConfig
     }
 
     /// <summary>The rate for a model, following one hop of aliases.</summary>
-    public static ModelRate? GetRate(PricingConfig pricing, string model)
+    /// <param name="date">
+    /// The day the tokens were used, as a day key: the app's own day, which can
+    /// be a few hours off the vendor's. An undated bucket takes the first rate.
+    /// Required, so no caller can price a day without saying which.
+    /// </param>
+    public static ModelRate? GetRate(PricingConfig pricing, string model, string date)
     {
-        if (pricing.Models.TryGetValue(model, out var direct)) return direct;
-        return pricing.Aliases.TryGetValue(model, out var target) && pricing.Models.TryGetValue(target, out var aliased)
-            ? aliased
-            : null;
+        if (CardKey(pricing, model) is not { } key) return null;
+        var rate = pricing.Models[key];
+        if (!Dates.IsDayKey(date) || !pricing.Changes.TryGetValue(key, out var changes)) return rate;
+        foreach (var change in changes)
+        {
+            if (string.CompareOrdinal(change.From, date) > 0) break;
+            rate = change.Rate;
+        }
+        return rate;
     }
+
+    /// <summary>The card entry that prices a model: its own, else its alias's. Null when unpriced.</summary>
+    public static string? CardKey(PricingConfig pricing, string model) =>
+        pricing.Models.ContainsKey(model) ? model
+        : pricing.Aliases.TryGetValue(model, out var target) && pricing.Models.ContainsKey(target) ? target
+        : null;
 
     /// <summary>
     /// USD for one set of buckets; 0 when unpriced (callers flag that rather

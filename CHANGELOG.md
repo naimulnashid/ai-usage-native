@@ -3,6 +3,17 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.25.0 - 2026-12-22
+
+- **Prices with dates.** When a vendor changes a price, each day is now
+  counted at the price in force on it, so a new price no longer re-prices your
+  past. Model prices shows today's rate, with the earlier and coming ones
+  under the table. A price you set yourself still applies to every day.
+- **New prices.** GPT-5.6 Sol is $5 input, $0.50 cached and $30 output from
+  2026-11-22, when its promotion ended; Gemini 4 Argon doubled on 2026-12-01.
+  Usage of either since then was counted too low, and its total goes up.
+  Gemini 3.7 Flash doubles on 2027-01-01, already on the card.
+
 ## 0.24.2 - 2026-12-22
 
 - **The loading screen matches the page again.** All agents was missing its

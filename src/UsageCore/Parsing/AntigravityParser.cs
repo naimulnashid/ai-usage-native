@@ -168,7 +168,8 @@ public static class AntigravityParser
             {
                 var model = ModelOf(request);
                 if (!models.Contains(model)) models.Add(model);
-                var rate = AppConfig.GetRate(pricing, model);
+                var date = request.TimestampMs is { } t ? Dates.LocalDate(t, settings.LocalUtcOffsetHours) : Dates.UnknownDate;
+                var rate = AppConfig.GetRate(pricing, model, date);
                 if (rate is null) unpriced.Add(model);
                 var tokens = request.Tokens;
                 // The tier is decided on the whole prompt, cached part included (Trap 2).
@@ -178,7 +179,6 @@ public static class AntigravityParser
                     diagnostics.LongContextRequests++;
                 }
                 var cost = AppConfig.CostOf(tokens, rate);
-                var date = request.TimestampMs is { } t ? Dates.LocalDate(t, settings.LocalUtcOffsetHours) : Dates.UnknownDate;
                 if (request.TimestampMs is { } t2 && Dates.LocalHour(t2, settings.LocalUtcOffsetHours) is { } hour) acc.AddHour(projectId, hour);
                 acc.AddMessage(projectId, date, model, tokens, cost, rate is null);
                 messages++;
