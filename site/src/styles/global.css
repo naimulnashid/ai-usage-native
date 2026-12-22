@@ -38,6 +38,10 @@
   --combined-glow: rgba(148, 121, 240, 0.28);
 
   --gutter: var(--space-4);
+
+  /* A line straight on the page. Onyx's border shades are made for cards: on
+     the light canvas they are 1.01:1 and 1.2:1, which reads as no line. */
+  --page-line: color-mix(in srgb, var(--border-input) 50%, var(--canvas));
 }
 
 /* Light: the system setting unless the visitor chose dark, or their choice.
@@ -147,7 +151,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scroll-padding-top: 80px;
+  /* Clears the header and the agent switcher under it. */
+  scroll-padding-top: 100px;
 }
 
 body {
@@ -256,15 +261,15 @@ code {
 }
 
 .section {
-  padding-block: clamp(64px, 9vw, 112px);
+  padding-block: clamp(36px, 3.4vw, 56px);
 }
 
-.section + .section {
-  border-top: 1px solid var(--border);
+.section {
+  border-top: 1px solid var(--page-line);
 }
 
 .section-head {
-  margin-bottom: clamp(32px, 4.5vw, 52px);
+  margin-bottom: clamp(22px, 2.2vw, 34px);
 }
 
 .section-head h2 {
