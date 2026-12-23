@@ -5,7 +5,7 @@ using UsageCore.Model;
 namespace UsageCore.Config;
 
 /// <summary>
-/// The merges and display names set from the app's Projects page, one file per
+/// The merges and display names set from a project's ⋯ menu, one file per
 /// agent: <c>project-settings.json</c> and <c>codex-project-settings.json</c>
 /// in the data folder.
 /// </summary>

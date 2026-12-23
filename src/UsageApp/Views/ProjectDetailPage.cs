@@ -4,6 +4,7 @@ using UsageApp.Charting;
 using UsageApp.Controls;
 using UsageApp.Theme;
 using UsageCore;
+using UsageCore.Config;
 using UsageCore.Model;
 using UsageCore.Parsing;
 using UsageCore.View;
@@ -48,12 +49,36 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
 
         // ---- Headline -----------------------------------------------------------
         var head = new StackPanel { Margin = new Thickness(0, 0, 0, 26) };
-        var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        // A Grid, so a long name is ellipsised before the menu, never under it.
+        var nameRow = new Grid { ColumnSpacing = 16 };
+        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         nameRow.Children.Add(ProjectLogoView.Create(project.Name, ctx.Logos.PathFor(meta.Id, project.Name), 52));
+        var nameLine = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = Ui.Text(project.Name, TextStyle.H1, 640, spacing: -0.025);
-        title.VerticalAlignment = VerticalAlignment.Center;
+        Ui.SetTip(title, project.Name);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        nameRow.Children.Add(title);
+        nameLine.Children.Add(title);
+        var isHidden = ctx.State.Hidden.For(meta.Id).Contains(project.Id);
+        if (isHidden)
+        {
+            var pill = Ui.Pill("Hidden", OnyxTheme.TextDimBrush, OnyxTheme.BorderStrongBrush);
+            pill.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(pill, 1);
+            nameLine.Children.Add(pill);
+        }
+        Grid.SetColumn(nameLine, 1);
+        nameRow.Children.Add(nameLine);
+        // The card's own menu. Merging takes this project off the report, so
+        // the page moves on to the one it was merged into.
+        var menu = new ProjectMenu(ctx, ctx.Redraw, target => ctx.Navigate(new Route(PageKind.Project, target)))
+            .Create(meta, project, isHidden, ctx.Colors.For(meta.Id, report.Projects)[project.Id], report.Projects, ProjectSettings.Load(meta.Id));
+        menu.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(menu, 2);
+        nameRow.Children.Add(menu);
         head.Children.Add(nameRow);
         var path = Ui.Text(project.Cwd ?? project.Id, TextStyle.Small, 400, OnyxTheme.TextFaintBrush, wrap: true);
         path.Margin = new Thickness(0, 6, 0, 0);
@@ -63,8 +88,8 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
             var merged = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
             merged.Children.Add(Ui.Paragraph("Includes usage merged from " + string.Join(", ", project.MergedFrom.Select(m => $"`{m}`")), OnyxTheme.TextDimBrush));
             merged.Children.Add(Ui.InfoTip("About merged projects", meta.IsCombined
-                ? "All agents matches each agent's projects by folder, and keeps every merge made on an agent's own page. These were merged here, from a project's ⋯ menu on the Projects page, for what the folders did not match."
-                : $"{meta.Label} keys projects by working directory, so renaming or moving a folder starts a new project and splits its history. These directories are stitched back together by a merge - set from a project's ⋯ menu on the Projects page, or in {Config.ProjectsHint(meta)}."));
+                ? "All agents matches each agent's projects by folder, and keeps every merge made on an agent's own page. These were merged here, from a project's ⋯ menu, for what the folders did not match."
+                : $"{meta.Label} keys projects by working directory, so renaming or moving a folder starts a new project and splits its history. These directories are stitched back together by a merge - set from a project's ⋯ menu, or in {Config.ProjectsHint(meta)}."));
             head.Children.Add(merged);
         }
 

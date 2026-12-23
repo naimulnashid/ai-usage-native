@@ -3,6 +3,13 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.0 - 2026-12-23
+
+- **The ⋯ menu on a project's own page.** Change colour, Rename, Merge into,
+  Unmerge, Hide and the logo options are now at the top right of the project's
+  page too, not only on its card. Merging a project from its page opens the
+  one it was merged into, and a hidden project says so beside its name.
+
 ## 0.25.0 - 2026-12-22
 
 - **Prices with dates.** When a vendor changes a price, each day is now

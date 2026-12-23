@@ -260,6 +260,7 @@ Antigravity reads no such variable, so the app has its own:
   writing, its numbers update at most once a minute.
 - **Start at login** is in Settings and in the tray menu. It starts straight to
   the tray.
+- **A project's ⋯ menu** is on its card and at the top right of its own page.
 - **Project logos**: in a project's ⋯ menu choose **Set logo…**, or drag an
   image onto its card. SVG, PNG, JPG, WebP, GIF, BMP and ICO all work. Logos
   live in `%LOCALAPPDATA%\AI Usage Native\project-logos\<agent>\`, one file per
