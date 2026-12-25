@@ -13,6 +13,7 @@ Built on the **Onyx** design system.
 | Accent | **Claude Code's terracotta, Codex's green and Antigravity's blue, by the owner's choice (2026-10-21)**: Onyx gives a multi-source product one accent per source, as the app does. `data-agent` on `<html>` or a section picks the family (`src/styles/global.css`) |
 | Icons | Lucide 1.61.0 shapes inlined in `src/components/Icon.astro`; no icon library ships |
 | Charts | `src/scripts/charts.js`: drawn from a fixed seed, so the same on every load and nobody's usage. Colours, rates and rules follow the app's (`src/UsageCore/View/ModelColors.cs`, `Providers.cs`, `Pricing/*.json`, `src/UsageApp/Charting/`) |
+| Tour film | `src/components/Tour.astro` plays `src/assets/tour/` (1080p, captions, poster). Self-hosted, so the CSP stays closed to third parties; only the poster loads until it is played |
 | Screenshots | Imported from `docs/screenshots/` (`scripts\Capture-Readme.ps1`); Astro resizes them, crops the first screen of each, and serves the dark or light one by theme |
 
 The windows at the top are the four overviews, switched by agent and opening on

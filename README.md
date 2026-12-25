@@ -13,7 +13,11 @@ the machine.
 
 > **Status:** in active development, built for my own setup. Updates can change how usage is counted and shown, so check the release notes before updating. It needs Claude Code, Codex or Antigravity used on this PC; without their transcripts it has nothing to show.
 
-## Screenshots
+## Tour and screenshots
+
+[![Watch the tour: the All agents overview with estimated spend, tokens and runtime, under a play button](docs/tour.webp)](https://ai-usage-native-site.vercel.app/#tour)
+
+**[Watch the tour](https://ai-usage-native-site.vercel.app/#tour)** (1:45, narrated, with captions).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-claude-light.webp">
@@ -65,8 +69,8 @@ the three figures do not mean the same thing.
 
 The images follow GitHub's theme: dark or light, as the app draws them.
 
-> **Every number in those images is invented.** `scripts\Capture-Readme.ps1`
-> writes synthetic transcripts and captures each page from them, in both
+> **Every number in the tour and those images is invented.** For the images,
+> `scripts\Capture-Readme.ps1` writes synthetic transcripts and captures each page from them, in both
 > themes (see [Development](#development)). A real screenshot of this app would
 > be a screenshot of somebody's projects, paths and spending.
 

@@ -1,0 +1,38 @@
+---
+/**
+ * The product film, served from the site itself: the CSP allows no third-party
+ * player, and none is needed. Nothing but the poster loads until it is played.
+ */
+import { getImage } from 'astro:assets';
+import film from '../assets/tour/ai-usage-tour.mp4?url';
+import captions from '../assets/tour/ai-usage-tour.vtt?url';
+import still from '../assets/tour/poster.png';
+
+const poster = await getImage({ src: still, format: 'webp', quality: 84 });
+---
+
+<section class="section" id="tour" aria-labelledby="tour-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="tour-title">See it in under two minutes.</h2>
+      <p class="lead">Every project and figure shown is invented.</p>
+    </div>
+    <video controls playsinline preload="none" width="1920" height="1080" poster={poster.src} aria-label="A tour of AI Usage, 1 minute 45 seconds, narrated">
+      <source src={film} type="video/mp4" />
+      <track kind="captions" src={captions} srclang="en" label="English" />
+      <a href={film}>Download the film (MP4)</a>
+    </video>
+  </div>
+</section>
+
+<style>
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--canvas);
+    box-shadow: var(--shadow-pop);
+  }
+</style>
