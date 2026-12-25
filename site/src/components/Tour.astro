@@ -2,6 +2,9 @@
 /**
  * The product film, served from the site itself: the CSP allows no third-party
  * player, and none is needed. Nothing but the poster loads until it is played.
+ * A big play button covers the poster, which otherwise passes for a screenshot;
+ * it hands over to the browser's own controls. Without JavaScript those show
+ * from the start and the button never does.
  */
 import { getImage } from 'astro:assets';
 import film from '../assets/tour/ai-usage-tour.mp4?url';
@@ -17,15 +20,102 @@ const poster = await getImage({ src: still, format: 'webp', quality: 84 });
       <h2 id="tour-title">See it in under two minutes.</h2>
       <p class="lead">Every project and figure shown is invented.</p>
     </div>
-    <video controls playsinline preload="none" width="1920" height="1080" poster={poster.src} aria-label="A tour of AI Usage, 1 minute 45 seconds, narrated">
-      <source src={film} type="video/mp4" />
-      <track kind="captions" src={captions} srclang="en" label="English" />
-      <a href={film}>Download the film (MP4)</a>
-    </video>
+    <div class="film">
+      <video id="tour-film" controls playsinline preload="none" width="1920" height="1080" poster={poster.src} aria-label="A tour of AI Usage, 1 minute 45 seconds, narrated">
+        <source src={film} type="video/mp4" />
+        <track kind="captions" src={captions} srclang="en" label="English" />
+        <a href={film}>Download the film (MP4)</a>
+      </video>
+      <button class="film-play" id="tour-play" type="button" aria-label="Play the tour, 1 minute 45 seconds" hidden>
+        <span class="film-disc">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.52.85l10.4-6.4a1 1 0 0 0 0-1.7L9.52 4.75A1 1 0 0 0 8 5.6z" /></svg>
+        </span>
+      </button>
+    </div>
   </div>
 </section>
 
+<script>
+  const film = document.querySelector<HTMLVideoElement>('#tour-film');
+  const play = document.querySelector<HTMLButtonElement>('#tour-play');
+  if (film && play) {
+    // A film the browser is already playing or holding part-way keeps its controls.
+    const cover = (on: boolean) => {
+      play.hidden = !on;
+      film.controls = !on;
+    };
+    cover(film.paused && film.currentTime === 0);
+    play.addEventListener('click', () => {
+      cover(false);
+      film.focus({ preventScroll: true });
+      film.play().catch(() => cover(true));
+    });
+    film.addEventListener('play', () => cover(false));
+    film.addEventListener('ended', () => {
+      film.load(); // back to the poster
+      cover(true);
+    });
+  }
+</script>
+
 <style>
+  .film {
+    position: relative;
+  }
+
+  .film-play {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    cursor: pointer;
+  }
+
+  .film-play[hidden] {
+    display: none;
+  }
+
+  .film-play:focus-visible {
+    border-radius: var(--radius);
+  }
+
+  .film-disc {
+    display: grid;
+    place-items: center;
+    width: 116px;
+    height: 116px;
+    border-radius: 50%;
+    background: var(--accent-fill);
+    color: var(--on-accent);
+    box-shadow: var(--shadow-pop);
+    transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  }
+
+  .film-play:hover .film-disc {
+    transform: scale(1.07);
+    box-shadow: 0 8px 28px -6px var(--accent-glow), 0 0 0 8px var(--accent-dim);
+  }
+
+  .film-disc svg {
+    width: 58px;
+    height: 58px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .film-disc {
+      transition: none;
+    }
+
+    .film-play:hover .film-disc {
+      transform: none;
+    }
+  }
+
   video {
     display: block;
     width: 100%;
