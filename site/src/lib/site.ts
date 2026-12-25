@@ -12,6 +12,7 @@ const file = (path: string) => `${REPO}/blob/main/${path}`;
 
 export const SITE = {
   name: 'AI Usage',
+  // The headline of a shared link; the browser tab shows the name alone.
   title: 'AI Usage: Claude Code, Codex and Antigravity usage, counted on your own PC',
   description:
     "A native Windows app that reads Claude Code's, Codex's and Antigravity's own transcripts and shows tokens, " +
