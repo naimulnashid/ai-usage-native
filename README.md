@@ -17,7 +17,7 @@ the machine.
 
 [![Watch the tour: the All agents overview with estimated spend, tokens and runtime, under a play button](docs/tour.webp)](https://ai-usage-native-site.vercel.app/#tour)
 
-**[Watch the tour](https://ai-usage-native-site.vercel.app/#tour)** (1:45, narrated, with captions).
+**[Watch the tour](https://ai-usage-native-site.vercel.app/#tour)** (1:55, narrated, with captions).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-claude-light.webp">

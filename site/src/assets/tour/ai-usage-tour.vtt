@@ -1,109 +1,109 @@
 WEBVTT
 
-00:00.300 --> 00:04.809
+00:00.299 --> 00:04.766
 Claude Code, Codex, and Antigravity can work for you all day long,
 
-00:04.828 --> 00:06.482
+00:04.785 --> 00:06.506
 each one on its own plan.
 
-00:06.633 --> 00:09.150
+00:06.873 --> 00:09.240
 But could you say how much you've really used them?
 
-00:09.585 --> 00:11.623
+00:09.823 --> 00:11.700
 That's what AI Usage is for.
 
-00:11.773 --> 00:14.710
+00:11.873 --> 00:14.743
 It's a native Windows app that keeps track of all three,
 
-00:14.948 --> 00:17.148
+00:14.823 --> 00:16.993
 and shows you everything in one place.
 
-00:17.680 --> 00:20.680
+00:17.442 --> 00:20.670
 The moment you open it, you can see how many tokens you've used,
 
-00:20.700 --> 00:22.720
+00:20.690 --> 00:22.861
 how long your agents have been working,
 
-00:22.767 --> 00:25.296
+00:23.052 --> 00:26.452
 and roughly what it would all cost at API prices,
 
-00:25.316 --> 00:27.076
+00:26.472 --> 00:28.712
 even if you're on a subscription.
 
-00:27.680 --> 00:29.330
+00:29.347 --> 00:31.081
 Look back over the last six months,
 
-00:29.350 --> 00:30.939
+00:31.101 --> 00:33.219
 and you'll start to notice your habits,
 
-00:30.959 --> 00:32.722
+00:33.239 --> 00:35.525
 like which day of the week you work the most,
 
-00:32.742 --> 00:36.457
+00:35.545 --> 00:40.627
 what time things really get going, and how many days in a row you've kept it up.
 
-00:36.966 --> 00:40.334
+00:41.252 --> 00:44.625
 You'll also find out which project takes up most of your tokens,
 
-00:40.394 --> 00:42.364
+00:44.750 --> 00:46.412
 and which models cost the most.
 
-00:42.523 --> 00:46.374
+00:46.892 --> 00:51.252
 Pick any project, and you can follow it through every model, and every day.
 
-00:46.966 --> 00:49.177
+00:51.728 --> 00:54.382
 If the same project shows up under two names,
 
-00:49.197 --> 00:51.469
+00:54.402 --> 00:57.136
 you can merge them, and count them as one.
 
-00:51.586 --> 00:53.282
+00:57.378 --> 00:59.132
 And once you've finished with a project,
 
-00:53.302 --> 00:56.211
+00:59.152 --> 01:02.408
 just hide it, and your totals will stay the same.
 
-00:56.728 --> 00:58.620
+01:02.919 --> 01:04.601
 It's careful with the numbers, too.
 
-00:58.762 --> 01:02.517
+01:04.869 --> 01:08.575
 Input, output, and cached tokens are each priced separately.
 
-01:02.634 --> 01:04.722
+01:08.739 --> 01:10.825
 And if a new model doesn't have a price yet,
 
-01:04.742 --> 01:07.198
+01:10.845 --> 01:13.946
 it tells you, instead of counting it as free.
 
-01:07.340 --> 01:10.421
+01:14.519 --> 01:18.039
 Add the price yourself, and your whole history is updated.
 
-01:11.014 --> 01:14.172
+01:18.633 --> 01:22.125
 Your agents may delete their old transcripts after a while,
 
-01:14.231 --> 01:17.823
+01:22.145 --> 01:26.053
 but the numbers are kept, so your history will still be waiting for you.
 
-01:18.395 --> 01:20.798
+01:26.490 --> 01:28.790
 Most of the time, you won't even notice it.
 
-01:20.944 --> 01:25.167
+01:29.010 --> 01:33.290
 It stays quietly in your tray, and refreshes on its own while you work.
 
-01:25.301 --> 01:27.644
+01:33.600 --> 01:36.542
 And when you do open it, you can go dark or light,
 
-01:27.664 --> 01:29.499
+01:36.562 --> 01:38.510
 and zoom in as much as you like.
 
-01:30.061 --> 01:32.512
+01:39.109 --> 01:41.671
 And everything stays on your own PC.
 
-01:32.674 --> 01:36.087
+01:41.889 --> 01:44.879
 There's no account, and nothing is ever sent anywhere.
 
-01:36.224 --> 01:39.087
+01:45.099 --> 01:48.509
 It's free, open source, and MIT licensed.
 
-01:39.212 --> 01:41.636
+01:48.919 --> 01:51.589
 AI Usage shows you where it all goes.
