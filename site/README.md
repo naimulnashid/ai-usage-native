@@ -41,10 +41,10 @@ npm run preview
 Content-Security-Policy does not allow (below). `npm run preview` serves
 `dist/` at http://localhost:4321.
 
-`overrides` in `package.json` holds `css-what` at 8.1.0, the first version
-without three security advisories. It comes in through Astro's `svgo`, which
-still asked for 7.x on 2026-12-22; drop the override once `svgo` asks for 8.1
-or newer.
+`overrides` in `package.json` holds `css-select` at 7.0.0 and `css-what` at
+8.1.0, which clears the security advisories on them and on `domutils`. They come
+in through Astro's `svgo`, which still asked for older ones on 2026-12-26; drop
+the overrides once it asks for these or newer.
 
 ## Deploying on Vercel
 
