@@ -3,6 +3,30 @@ using System.Text.Json;
 namespace UsageCore.Parsing;
 
 /// <summary>
+/// One worker's read buffer, handed from file to file for the length of a parse.
+/// </summary>
+/// <remarks>
+/// 512 KB, because the size of each read is what a full parse waits on: 64 KB
+/// calls were slower, and 1 MB was no faster for more CPU (measured
+/// 2026-12-26). Shared between files, because a buffer that size per file is
+/// a large-object allocation per file.
+/// </remarks>
+internal sealed class LineBuffer
+{
+    private const int InitialBytes = 512 * 1024;
+
+    /// <summary>A buffer one huge line has grown past this is dropped with its file, not kept.</summary>
+    private const int MaxKeptBytes = 4 * 1024 * 1024;
+
+    public byte[] Bytes { get; private set; } = new byte[InitialBytes];
+
+    public void Keep(byte[] grown)
+    {
+        if (grown.Length <= MaxKeptBytes) Bytes = grown;
+    }
+}
+
+/// <summary>
 /// Reads a transcript as byte lines, without decoding them to strings.
 /// </summary>
 /// <remarks>
@@ -11,8 +35,8 @@ namespace UsageCore.Parsing;
 /// JsonDocument rents its buffers from the shared array pool, which then keeps
 /// the largest of them for the life of the process. Measured on real data, that
 /// held ~430 MB after the parse had finished and been collected: fatal for an
-/// app that sits in the tray. This keeps one buffer per file, owned here and
-/// dropped with the file, and the JSON is scanned in place (see
+/// app that sits in the tray. This keeps one buffer per worker
+/// (<see cref="LineBuffer"/>), dropped with the parse, and the JSON is scanned in place (see
 /// <see cref="Json"/>), so a message body is skipped without being materialised.</para>
 /// <para><b>A line has a ceiling</b> (<see cref="MaxLineBytes"/>). Without one, a
 /// damaged file with no newlines would be held whole, once per file read in
@@ -20,7 +44,7 @@ namespace UsageCore.Parsing;
 /// being kept, counted in
 /// <see cref="OversizedLines"/>, and reading resumes after its newline.</para>
 /// </remarks>
-internal sealed class ByteLineReader(Stream stream, int maxLineBytes = ByteLineReader.MaxLineBytes) : IDisposable
+internal sealed class ByteLineReader(Stream stream, int maxLineBytes = ByteLineReader.MaxLineBytes, LineBuffer? shared = null) : IDisposable
 {
     /// <summary>
     /// 64 MB. The longest real line measured (2026-10-29) was about 14 MB - a
@@ -28,7 +52,7 @@ internal sealed class ByteLineReader(Stream stream, int maxLineBytes = ByteLineR
     /// </summary>
     public const int MaxLineBytes = 64 * 1024 * 1024;
 
-    private byte[] _buffer = new byte[Math.Min(64 * 1024, maxLineBytes)];
+    private byte[] _buffer = shared?.Bytes ?? new byte[Math.Min(64 * 1024, maxLineBytes)];
     private int _start;
     private int _end;
     private bool _eof;
@@ -105,10 +129,14 @@ internal sealed class ByteLineReader(Stream stream, int maxLineBytes = ByteLineR
 
     private static bool IsSpace(byte b) => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n';
 
-    public void Dispose() => stream.Dispose();
+    public void Dispose()
+    {
+        stream.Dispose();
+        shared?.Keep(_buffer);
+    }
 
-    public static ByteLineReader Open(string path) =>
-        new(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan));
+    public static ByteLineReader Open(string path, LineBuffer shared) =>
+        new(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan), shared: shared);
 }
 
 /// <summary>

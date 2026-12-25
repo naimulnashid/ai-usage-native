@@ -13,8 +13,8 @@ namespace UsageApp.State;
 /// "refresh when it goes quiet" would never fire while you are working. This
 /// throttles instead: the first change is picked up a few seconds later, and
 /// while changes keep coming an agent is re-parsed at most once a minute. Each
-/// parse is a full re-read - there is no cache to fall out of date - so the
-/// minute is the cost ceiling.</para>
+/// parse reads every changed file from its start, and a live session's can be
+/// hundreds of megabytes, so the minute is the cost ceiling.</para>
 /// <para>Each agent is watched and refreshed on its own, so Codex writing does
 /// not re-parse Claude Code.</para>
 /// <para><b>Antigravity is watched for <c>.db</c> and <c>.db-wal</c> only.</b> A

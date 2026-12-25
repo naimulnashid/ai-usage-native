@@ -3,6 +3,11 @@ using UsageCore;
 
 namespace UsageApp.State;
 
+/// <summary>Source-generated: the published build is trimmed, and reflection cannot see what was left out.</summary>
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(WriteIndented = true)]
+[System.Text.Json.Serialization.JsonSerializable(typeof(UiSettings))]
+internal sealed partial class UiSettingsJson : System.Text.Json.Serialization.JsonSerializerContext;
+
 /// <summary>
 /// The app's own preferences (not the parser's - those are settings.json).
 /// Stored beside the archive; an unreadable file means the defaults.
@@ -41,13 +46,11 @@ public sealed class UiSettings
 
     private static string FilePath => Path.Combine(AppPaths.DataDir, "app-settings.json");
 
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-
     public static UiSettings Load()
     {
         try
         {
-            if (File.Exists(FilePath)) return JsonSerializer.Deserialize<UiSettings>(File.ReadAllText(FilePath)) ?? new UiSettings();
+            if (File.Exists(FilePath)) return JsonSerializer.Deserialize(File.ReadAllText(FilePath), UiSettingsJson.Default.UiSettings) ?? new UiSettings();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -60,7 +63,7 @@ public sealed class UiSettings
         try
         {
             Directory.CreateDirectory(AppPaths.DataDir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Options));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, UiSettingsJson.Default.UiSettings));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -3,6 +3,16 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.1 - 2026-12-26
+
+- **Much faster refresh.** Only the Claude Code and Antigravity transcripts
+  that changed are read again. On a large history, a refresh with nothing
+  changed is over six times faster, and a full read needs about 40% less
+  memory. The first read after an update still covers everything. The numbers
+  are the same.
+- **A smaller app.** About 160 MB installed instead of 200, with a smaller
+  download.
+
 ## 0.26.0 - 2026-12-23
 
 - **The ⋯ menu on a project's own page.** Change colour, Rename, Merge into,

@@ -194,7 +194,7 @@ To remove them too, delete that folder, or from a source checkout run
 app wrote there (those listed under [Configuration](#configuration), plus
 project logos), and a folder only once that leaves it empty, so other files
 in a folder you chose with `AIUSAGE_DATA_DIR` are left alone, even inside its
-`config\` or `history\`.
+`config\`, `history\` or `cache\`.
 
 The zip download is not installed at all: exit it from the tray and delete its
 folder.
@@ -217,6 +217,7 @@ the `config\` files are yours to edit:
 | `project-settings.json`, `codex-project-settings.json`, `antigravity-project-settings.json` | merges and names set with **Merge into…** and **Rename…**; for one project they win over `projects.json` |
 | `combined-project-settings.json`, `combined-project-colors.json`, `combined-hidden-projects.json` | the same, set on **All agents** |
 | `history\` | the daily archive that keeps days after the agents delete their transcripts |
+| `cache\` | the numbers read from each transcript, so a refresh reads only the changed ones; safe to delete |
 
 Every key is optional. Refresh after editing. Examples with placeholder values:
 [`settings.json`](docs/config-examples/settings.json) and
@@ -400,7 +401,8 @@ flowchart LR
 | [`installer/`](installer) | The [Inno Setup](https://jrsoftware.org/isinfo.php) script for the release's per-user setup.exe. |
 | [`site/`](site) | The project site: Astro, on the Onyx design system, with every chart drawn live (see [site/README.md](site/README.md)). |
 
-Numbers are recomputed from disk on every refresh. Transcript lines are
+Numbers are recomputed on every refresh, reading only the transcripts that
+changed. Transcript lines are
 scanned as bytes, pulling out only the fields used, so a full parse stays
 small in memory even when a line holds megabytes of tool output. Antigravity's
 databases are opened read-only and only their metadata columns are read, never

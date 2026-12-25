@@ -106,6 +106,13 @@ public static class ImageLoader
     }
 
     /// <summary>
+    /// Every image drawn so far, by file and drawn size, with the file's last
+    /// write. A page is rebuilt on each refresh, tab and theme change, and drew
+    /// every logo again. Touched on the UI thread only, like the images in it.
+    /// </summary>
+    private static readonly Dictionary<(string Path, int Pixels), (DateTime Written, ImageSource Image)> Drawn = [];
+
+    /// <summary>
     /// An image source for any supported file, or null when it cannot be read.
     /// Call on the UI thread; the decoding work happens off it.
     /// </summary>
@@ -113,10 +120,15 @@ public static class ImageLoader
     {
         try
         {
+            var isSvg = path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
+            // A raster file is decoded as it is, whatever size it is shown at.
+            var pixels = isSvg ? (int)Math.Ceiling(displaySize * Math.Max(1, scale) * 2) : 0;
+            var written = File.GetLastWriteTimeUtc(path);
+            if (Drawn.TryGetValue((path, pixels), out var drawn) && drawn.Written == written) return drawn.Image;
+
             byte[]? bytes;
-            if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            if (isSvg)
             {
-                var pixels = (int)Math.Ceiling(displaySize * Math.Max(1, scale) * 2);
                 bytes = await Task.Run(() => RenderSvg(path, pixels));
             }
             else
@@ -130,6 +142,7 @@ public static class ImageLoader
             await stream.WriteAsync(bytes.AsBuffer());
             stream.Seek(0);
             await bitmap.SetSourceAsync(stream);
+            Drawn[(path, pixels)] = (written, bitmap);
             return bitmap;
         }
         catch (Exception)

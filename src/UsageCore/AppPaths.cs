@@ -29,6 +29,10 @@ public static class AppPaths
 
     public static string HistoryDir => Path.Combine(DataDir, "history");
 
+    /// <summary>What each transcript said last time, so only changed ones are read. Rebuilt when missing.</summary>
+    public static string TranscriptCacheFile(ProviderId provider) =>
+        Path.Combine(DataDir, "cache", Providers.Get(provider).Slug + "-transcripts.bin");
+
     public static string LogsDir => Path.Combine(DataDir, "logs");
 
     /// <summary>

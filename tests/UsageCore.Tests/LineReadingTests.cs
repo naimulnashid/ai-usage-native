@@ -30,6 +30,20 @@ public class LineReadingTests
     }
 
     [Fact]
+    public void ABufferSharedBetweenFilesCarriesNothingOver()
+    {
+        var shared = new LineBuffer();
+        string[] files = ["a long first line\nand its tail with no newline", "b\n", "", "c"];
+        var lines = new List<string>();
+        foreach (var content in files)
+        {
+            using var reader = new ByteLineReader(new MemoryStream(Encoding.UTF8.GetBytes(content)), shared: shared);
+            while (reader.TryReadLine(out var line)) lines.Add(Encoding.UTF8.GetString(line));
+        }
+        Assert.Equal(["a long first line", "and its tail with no newline", "b", "c"], lines);
+    }
+
+    [Fact]
     public void LinesUnderTheCeilingGrowTheBufferAsBefore()
     {
         // The newline has to fit too.

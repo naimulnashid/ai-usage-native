@@ -88,9 +88,15 @@ public static class AntigravityParser
             diagnostics.Warnings.Add($"No Antigravity conversations found under {home}. Set {AppPaths.AntigravityHomeVariable} if yours live elsewhere.");
         }
 
-        var read = new Conversation[files.Count];
         var pool = new StringPool();
-        Parallel.For(0, files.Count, i => read[i] = ReadFile(files[i], nowMs, pool));
+        var read = TranscriptCache.ReadAll(
+            options.CacheFile,
+            [.. files.Select(f => f.Abs)],
+            StampOf,
+            (i, _) => ReadFile(files[i], nowMs, pool),
+            c => c.Read && c.Diag.Repeatable,
+            WriteConversation,
+            (r, i) => ReadConversation(r, files[i]));
         foreach (var c in read) c.Diag.MergeInto(diagnostics);
 
         // Trap 1: one copy per cascade id.
@@ -293,6 +299,82 @@ public static class AntigravityParser
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// The database's stamp, or null (always read) while its write-ahead log
+    /// holds anything. A live conversation writes there and leaves the database
+    /// alone, and the log is reused in place, so its own size proves nothing.
+    /// </summary>
+    private static FileStamp? StampOf(string path)
+    {
+        // The database first: a checkpoint between the two looks changes its stamp.
+        var stamp = FileStamp.Of(path);
+        return FileStamp.Of(path + "-wal") is { Length: > 0 } ? null : stamp;
+    }
+
+    /// <summary>Everything <see cref="ReadFile"/> found, for the cache. <see cref="ReadConversation"/> is its mirror.</summary>
+    private static void WriteConversation(CacheWriter w, Conversation c)
+    {
+        c.Diag.Write(w);
+        w.Optional(c.FirstTimestampMs);
+        w.Optional(c.LastTimestampMs);
+        w.Shared(c.Cwd);
+        w.Shared(c.ParentId);
+        w.Shared(c.SubagentKind);
+        w.Write(c.Rows);
+        w.Write(c.Reconciled);
+        w.Write(c.ModelNumbers.Count);
+        foreach (var (number, model) in c.ModelNumbers)
+        {
+            w.Write(number);
+            w.Shared(model);
+        }
+        w.Write(c.Requests.Count);
+        foreach (var request in c.Requests)
+        {
+            w.Optional(request.TimestampMs);
+            w.Shared(request.Model);
+            w.Write(request.ModelNumber);
+            // The four ReadUsage fills; the rest are always zero here.
+            w.Write(request.Tokens.Input);
+            w.Write(request.Tokens.Output);
+            w.Write(request.Tokens.CacheRead);
+            w.Optional(request.Tokens.Reasoning);
+        }
+        w.Write(c.Ticks.Count);
+        foreach (var tick in c.Ticks)
+        {
+            w.Write(tick.TimestampMs);
+            w.Shared(tick.Model);
+        }
+    }
+
+    private static Conversation ReadConversation(CacheReader r, DiscoveredFile file)
+    {
+        var c = new Conversation(file) { Read = true };
+        c.Diag.Read(r);
+        c.FirstTimestampMs = r.Optional();
+        c.LastTimestampMs = r.Optional();
+        c.Cwd = r.Shared();
+        c.ParentId = r.Shared();
+        c.SubagentKind = r.Shared();
+        c.Rows = r.ReadInt64();
+        c.Reconciled = r.ReadBoolean();
+        for (var n = r.ReadInt32(); n > 0; n--)
+        {
+            var number = r.ReadInt64();
+            c.ModelNumbers[number] = r.Shared()!;
+        }
+        for (var n = r.ReadInt32(); n > 0; n--)
+        {
+            var ts = r.Optional();
+            var model = r.Shared();
+            var number = r.ReadInt64();
+            c.Requests.Add(new Request(ts, model, number, new TokenCounts(r.ReadInt64(), r.ReadInt64(), r.ReadInt64(), 0, 0, Reasoning: r.Optional())));
+        }
+        for (var n = r.ReadInt32(); n > 0; n--) c.Ticks.Add(new Tick(r.ReadInt64(), r.Shared()));
+        return c;
     }
 
     private static Conversation ReadFile(DiscoveredFile file, long nowMs, StringPool pool)

@@ -1,0 +1,39 @@
+<!--
+  Windows types the app is handed at run time. WinRT makes an object's .NET
+  type from the name Windows gives it (a dropped StorageFile, a redirected
+  launch's arguments), so the trimmer sees no use of it, and the cast would
+  fail in the published app only. Whole namespaces: add one here when the app
+  starts using it. ABI.* is each one's marshalling half.
+-->
+<linker>
+  <assembly fullname="Microsoft.Windows.SDK.NET">
+    <namespace fullname="Windows.ApplicationModel.Activation" preserve="all" />
+    <namespace fullname="ABI.Windows.ApplicationModel.Activation" preserve="all" />
+    <namespace fullname="Windows.ApplicationModel.DataTransfer" preserve="all" />
+    <namespace fullname="ABI.Windows.ApplicationModel.DataTransfer" preserve="all" />
+    <namespace fullname="Windows.Foundation" preserve="all" />
+    <namespace fullname="ABI.Windows.Foundation" preserve="all" />
+    <namespace fullname="Windows.Foundation.Collections" preserve="all" />
+    <namespace fullname="ABI.Windows.Foundation.Collections" preserve="all" />
+    <namespace fullname="Windows.Graphics" preserve="all" />
+    <namespace fullname="ABI.Windows.Graphics" preserve="all" />
+    <namespace fullname="Windows.Storage" preserve="all" />
+    <namespace fullname="ABI.Windows.Storage" preserve="all" />
+    <namespace fullname="Windows.Storage.FileProperties" preserve="all" />
+    <namespace fullname="ABI.Windows.Storage.FileProperties" preserve="all" />
+    <namespace fullname="Windows.Storage.Pickers" preserve="all" />
+    <namespace fullname="ABI.Windows.Storage.Pickers" preserve="all" />
+    <namespace fullname="Windows.Storage.Streams" preserve="all" />
+    <namespace fullname="ABI.Windows.Storage.Streams" preserve="all" />
+    <namespace fullname="Windows.System" preserve="all" />
+    <namespace fullname="ABI.Windows.System" preserve="all" />
+    <namespace fullname="Windows.UI" preserve="all" />
+    <namespace fullname="ABI.Windows.UI" preserve="all" />
+    <namespace fullname="Windows.UI.Core" preserve="all" />
+    <namespace fullname="ABI.Windows.UI.Core" preserve="all" />
+    <namespace fullname="Windows.UI.Text" preserve="all" />
+    <namespace fullname="ABI.Windows.UI.Text" preserve="all" />
+    <namespace fullname="Windows.UI.ViewManagement" preserve="all" />
+    <namespace fullname="ABI.Windows.UI.ViewManagement" preserve="all" />
+  </assembly>
+</linker>

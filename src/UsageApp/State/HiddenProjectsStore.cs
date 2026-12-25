@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using UsageCore;
 using UsageCore.Model;
 
@@ -58,7 +59,8 @@ public sealed class HiddenProjectsStore
         var file = AppPaths.HiddenProjectsFile(provider);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var temp = file + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(new { hidden = set.Order(StringComparer.Ordinal).ToArray() }, new JsonSerializerOptions { WriteIndented = true }));
+        var body = new JsonObject { ["hidden"] = new JsonArray([.. set.Order(StringComparer.Ordinal).Select(id => JsonValue.Create(id))]) };
+        File.WriteAllText(temp, body.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.Move(temp, file, overwrite: true);
         _hidden[provider] = set;
     }

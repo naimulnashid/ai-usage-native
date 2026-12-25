@@ -10,8 +10,11 @@ public static class UsageService
 {
     /// <summary>
     /// Parses an agent's transcripts and rebuilds the result from the archive.
-    /// Recomputed from disk every time: no cache, because a stale cache reports
-    /// numbers that were true a minute ago, which is worse than a slow parse.
+    /// Recomputed every time: no report is ever cached, because a stale one
+    /// shows numbers that were true a minute ago. What is kept is what each
+    /// transcript said, so that only the changed ones are read again
+    /// (TranscriptCache); without the archive every file is read, which is the
+    /// parse to check a parser change with.
     /// </summary>
     /// <remarks>
     /// Prices with the rate card plus the user's own rates (ModelSettings), and
@@ -28,7 +31,7 @@ public static class UsageService
         var custom = ModelSettings.Load(provider).Pricing;
         var pricing = ModelSettings.WithCustomRates(card, custom);
         var projects = ProjectSettings.LoadEffective(provider);
-        var options = new ParseOptions { Pricing = pricing, ProjectConfig = projects };
+        var options = new ParseOptions { Pricing = pricing, ProjectConfig = projects, CacheFile = useArchive ? AppPaths.TranscriptCacheFile(provider) : null };
         var parsed = provider switch
         {
             ProviderId.Claude => ClaudeParser.Parse(options),

@@ -24,9 +24,9 @@ public sealed class AgentData
 /// The app's state: the current agent, each agent's report, and refresh.
 /// </summary>
 /// <remarks>
-/// Reports are recomputed from disk on every refresh - no cache, because a
-/// stale cache reports numbers that were true a minute ago, which is worse than
-/// a slow parse. While a refresh runs the previous report stays on screen.
+/// Reports are recomputed on every refresh and never cached: a stale one shows
+/// numbers that were true a minute ago. Only unchanged transcripts are not
+/// read again (UsageCore's TranscriptCache). While a refresh runs the previous report stays on screen.
 /// </remarks>
 public sealed class AppState
 {

@@ -59,18 +59,19 @@ $OwnedFiles = [ordered]@{
   'config' = @('settings.json', 'projects.json', 'codex-projects.json', 'antigravity-projects.json',
     'pricing.json', 'codex-pricing.json', 'antigravity-pricing.json')
   'history' = @('claude-history.json', 'codex-history.json', 'antigravity-history.json')
+  'cache' = @('claude-transcripts.bin', 'antigravity-transcripts.bin')
 }
 # Logos are named after projects, so these folders are matched by image type.
 $LogoFolders = @('project-logos\claude', 'project-logos\codex', 'project-logos\antigravity', 'project-logos\combined')
 $LogoExtensions = @('.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.ico')
 # Deepest first, so a parent can empty out after its children.
-$OwnedFolders = @('project-logos\claude', 'project-logos\codex', 'project-logos\antigravity', 'project-logos\combined', 'project-logos', 'config', 'history')
+$OwnedFolders = @('project-logos\claude', 'project-logos\codex', 'project-logos\antigravity', 'project-logos\combined', 'project-logos', 'config', 'history', 'cache')
 
 # A file the app wrote, or one its atomic writes, archive lock or archive
 # backups leave beside it.
 function Test-OwnedName([string]$Name, [string[]]$Names) {
   foreach ($n in $Names) {
-    if ($Name -eq $n -or $Name -eq "$n.tmp" -or $Name -eq "$n.lock" -or $Name -like "$n.bak-*") { return $true }
+    if ($Name -eq $n -or $Name -eq "$n.tmp" -or $Name -eq "$n.lock" -or $Name -like "$n.bak-*" -or $Name -like "$n.*.tmp") { return $true }
   }
   return $false
 }

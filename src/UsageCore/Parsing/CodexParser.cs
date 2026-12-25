@@ -110,7 +110,11 @@ public static partial class CodexParser
 
         var fileRecords = new FileRecords[files.Count];
         var pool = new StringPool();
-        Parallel.For(0, files.Count, i => fileRecords[i] = ReadFile(files[i], nowMs, pool));
+        Parallel.For(0, files.Count, () => new LineBuffer(), (i, _, buffer) =>
+        {
+            fileRecords[i] = ReadFile(files[i], nowMs, pool, buffer);
+            return buffer;
+        }, _ => { });
         foreach (var fr in fileRecords)
         {
             fr.Diag.MergeInto(diagnostics);
@@ -389,7 +393,7 @@ public static partial class CodexParser
         public Usage InfoTotal, InfoLast, PayloadTotal, PayloadLast;
     }
 
-    private static FileRecords ReadFile(DiscoveredFile file, long nowMs, StringPool pool)
+    private static FileRecords ReadFile(DiscoveredFile file, long nowMs, StringPool pool, LineBuffer buffer)
     {
         var fr = new FileRecords(file);
         string? currentModel = null, currentCwd = null;
@@ -408,7 +412,7 @@ public static partial class CodexParser
 
         try
         {
-            using var reader = ByteLineReader.Open(file.Abs);
+            using var reader = ByteLineReader.Open(file.Abs, buffer);
             while (reader.TryReadLine(out var bytes))
             {
                 if (bytes.IsEmpty) continue;

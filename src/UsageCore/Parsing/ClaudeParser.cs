@@ -15,6 +15,12 @@ public sealed class ParseOptions
     /// <summary>Injectable so a test never has to write the user's own config.</summary>
     public ProjectConfig? ProjectConfig { get; init; }
 
+    /// <summary>
+    /// Where what each file said is kept between parses (<see cref="TranscriptCache"/>);
+    /// null reads every file. Codex does not use it.
+    /// </summary>
+    public string? CacheFile { get; init; }
+
     /// <summary>The clock, for "today" and the future-timestamp guard.</summary>
     public Func<DateTimeOffset>? Now { get; init; }
 }
@@ -52,7 +58,17 @@ public static partial class ClaudeParser
         public string ProjectId { get; set; } = SourceProjectId;
     }
 
-    private readonly record struct LineRecord(long? TimestampMs, string? LineModel, string? Key, TokenCounts? Tokens);
+    /// <summary>
+    /// One line's five buckets. A class, and not the wider TokenCounts, because
+    /// most lines carry no usage: inline, every one of them paid for it.
+    /// </summary>
+    private sealed record LineTokens(long Input, long Output, long CacheRead, long CacheWrite5m, long CacheWrite1h)
+    {
+        public TokenCounts Counts => new(Input, Output, CacheRead, CacheWrite5m, CacheWrite1h);
+    }
+
+    /// <summary>Held once per line until the parse ends, so it is kept small.</summary>
+    private readonly record struct LineRecord(long? TimestampMs, string? LineModel, string? Key, LineTokens? Tokens);
 
     private sealed class FileRecords(DiscoveredFile file)
     {
@@ -98,13 +114,20 @@ public static partial class ClaudeParser
         }
 
         // Read every file once, in parallel; merge per-file counters in file order.
-        var fileRecords = new FileRecords[files.Count];
+        // An unchanged file comes from the cache instead of being read.
         var pool = new StringPool();
-        Parallel.For(0, files.Count, i => fileRecords[i] = ReadFile(files[i], nowMs, pool));
+        var fileRecords = TranscriptCache.ReadAll(
+            options.CacheFile,
+            [.. files.Select(f => f.Abs)],
+            FileStamp.Of,
+            (i, buffer) => ReadFile(files[i], nowMs, pool, buffer),
+            fr => fr.Diag.Repeatable,
+            WriteRecords,
+            (r, i) => ReadRecords(r, files[i]));
         foreach (var fr in fileRecords) fr.Diag.MergeInto(diagnostics);
 
         // Trap 1 + 2: one canonical token set per key, the largest output wins.
-        var canonical = new Dictionary<string, TokenCounts>(StringComparer.Ordinal);
+        var canonical = new Dictionary<string, LineTokens>(StringComparer.Ordinal);
         var firstSeenOutput = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var fr in fileRecords)
         {
@@ -227,7 +250,7 @@ public static partial class ClaudeParser
                 }
 
                 if (record.Key is null || record.Tokens is null || synthetic) continue;
-                var tokens = canonical.GetValueOrDefault(record.Key, record.Tokens.Value);
+                var tokens = canonical.GetValueOrDefault(record.Key, record.Tokens).Counts;
                 var model = record.LineModel ?? currentModel ?? "(unknown)";
                 if (!sessionModels.Contains(model)) sessionModels.Add(model);
 
@@ -394,12 +417,12 @@ public static partial class ClaudeParser
         public bool HasCacheCreation;
     }
 
-    private static FileRecords ReadFile(DiscoveredFile file, long nowMs, StringPool pool)
+    private static FileRecords ReadFile(DiscoveredFile file, long nowMs, StringPool pool, LineBuffer buffer)
     {
         var fr = new FileRecords(file);
         try
         {
-            using var reader = ByteLineReader.Open(file.Abs);
+            using var reader = ByteLineReader.Open(file.Abs, buffer);
             while (reader.TryReadLine(out var bytes))
             {
                 if (bytes.IsEmpty) continue;
@@ -435,14 +458,14 @@ public static partial class ClaudeParser
                 }
 
                 string? key = null;
-                TokenCounts? tokens = null;
+                LineTokens? tokens = null;
                 if (line.HasMessage && line.Type == "assistant")
                 {
                     fr.Diag.AssistantLines++;
                     if (line.HasUsage)
                     {
                         // Trap 4: prefer the TTL split; the flat legacy field is the 5m rate.
-                        tokens = new TokenCounts(
+                        tokens = new LineTokens(
                             Input: line.Input,
                             Output: line.Output,
                             CacheRead: line.CacheRead,
@@ -454,12 +477,80 @@ public static partial class ClaudeParser
 
                 fr.Records.Add(new LineRecord(ts, line.Model is null ? null : pool.Get(line.Model), key, tokens));
             }
+            fr.Records.TrimExcess();
             fr.Diag.CountOversized(reader, file.Rel);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             fr.Diag.FilesFailed++;
             fr.Diag.Warnings.Add($"Error reading {file.Rel}: {ex.Message}");
+        }
+        return fr;
+    }
+
+    /// <summary>Everything <see cref="ReadFile"/> found, for the cache. <see cref="ReadRecords"/> is its mirror.</summary>
+    private static void WriteRecords(CacheWriter w, FileRecords fr)
+    {
+        fr.Diag.Write(w);
+        w.Optional(fr.FirstTimestampMs);
+        w.Shared(fr.FirstCwd);
+        w.Write(fr.CwdCounts.Count);
+        foreach (var (cwd, count) in fr.CwdCounts)
+        {
+            w.Shared(cwd);
+            w.Write(count);
+        }
+        w.Write(fr.Records.Count);
+        long previous = 0;
+        foreach (var record in fr.Records)
+        {
+            w.Write((byte)((record.TimestampMs is null ? 0 : 1) | (record.Tokens is null ? 0 : 2)));
+            if (record.TimestampMs is { } ts)
+            {
+                // As the step from the line before: a byte or two instead of eight.
+                w.Write7BitEncodedInt64(ts - previous);
+                previous = ts;
+            }
+            w.Shared(record.LineModel);
+            w.Shared(record.Key);
+            if (record.Tokens is not { } t) continue;
+            w.Write7BitEncodedInt64(t.Input);
+            w.Write7BitEncodedInt64(t.Output);
+            w.Write7BitEncodedInt64(t.CacheRead);
+            w.Write7BitEncodedInt64(t.CacheWrite5m);
+            w.Write7BitEncodedInt64(t.CacheWrite1h);
+        }
+    }
+
+    private static FileRecords ReadRecords(CacheReader r, DiscoveredFile file)
+    {
+        var fr = new FileRecords(file);
+        fr.Diag.Read(r);
+        fr.FirstTimestampMs = r.Optional();
+        fr.FirstCwd = r.Shared();
+        for (var n = r.ReadInt32(); n > 0; n--)
+        {
+            var cwd = r.Shared()!;
+            fr.CwdCounts[cwd] = r.ReadInt32();
+        }
+        var count = r.ReadInt32();
+        fr.Records.Capacity = count;
+        long previous = 0;
+        for (var n = 0; n < count; n++)
+        {
+            var has = r.ReadByte();
+            long? ts = (has & 1) != 0 ? previous += r.Read7BitEncodedInt64() : null;
+            var model = r.Shared();
+            var key = r.Shared();
+            var tokens = (has & 2) != 0
+                ? new LineTokens(
+                    Input: r.Read7BitEncodedInt64(),
+                    Output: r.Read7BitEncodedInt64(),
+                    CacheRead: r.Read7BitEncodedInt64(),
+                    CacheWrite5m: r.Read7BitEncodedInt64(),
+                    CacheWrite1h: r.Read7BitEncodedInt64())
+                : null;
+            fr.Records.Add(new LineRecord(ts, model, key, tokens));
         }
         return fr;
     }
@@ -558,6 +649,27 @@ internal sealed class FileDiagnostics
         LinesRead += reader.OversizedLines;
         LinesUnparseable += reader.OversizedLines;
         Warnings.Add($"Skipped {reader.OversizedLines} line{(reader.OversizedLines == 1 ? "" : "s")} over {ByteLineReader.MaxLineBytes / (1024 * 1024)} MB in {file}.");
+    }
+
+    /// <summary>
+    /// Whether reading the file again would say the same: not after a failure or
+    /// a warning, nor with a timestamp that is only implausible for now.
+    /// </summary>
+    public bool Repeatable => FilesFailed == 0 && ImplausibleTimestamps == 0 && Warnings.Count == 0;
+
+    /// <summary>The counters a <see cref="Repeatable"/> file can have.</summary>
+    public void Write(CacheWriter w)
+    {
+        w.Write(LinesRead);
+        w.Write(LinesUnparseable);
+        w.Write(AssistantLines);
+    }
+
+    public void Read(CacheReader r)
+    {
+        LinesRead = r.ReadInt64();
+        LinesUnparseable = r.ReadInt64();
+        AssistantLines = r.ReadInt64();
     }
 
     public void MergeInto(ParseDiagnostics d)
