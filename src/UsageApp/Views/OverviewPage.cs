@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using UsageApp.Charting;
 using UsageApp.Controls;
 using UsageApp.Theme;
@@ -217,7 +218,7 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
             if (s.Id is { } id)
             {
                 Ui.HoverLift(chip, 1);
-                chip.PointerEntered += (_, _) => chip.Background = OnyxTheme.SurfaceHoverBrush;
+                chip.PointerEntered += (_, _) => chip.Background = new SolidColorBrush(Ui.HoverOn(OnyxTheme.SurfaceBrush.Color));
                 chip.PointerExited += (_, _) => chip.Background = OnyxTheme.SurfaceBrush;
                 chip.Tapped += (_, _) => ctx.Navigate(new Route(PageKind.Project, id));
                 OnyxCursor.Hand(chip);

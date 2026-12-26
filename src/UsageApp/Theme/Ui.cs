@@ -354,6 +354,17 @@ public static class Ui
 
     /* ------------------------------------------------------------ Buttons */
 
+    /// <summary>
+    /// The hover fill laid over a ground, as one solid colour: for a control
+    /// with a fill of its own, and for the caption buttons, whose hover
+    /// colour Windows draws without transparency.
+    /// </summary>
+    public static Color HoverOn(Color ground)
+    {
+        var hover = OnyxTheme.HoverFillBrush.Color;
+        return OnyxTheme.Mix(ground, Color.FromArgb(255, hover.R, hover.G, hover.B), hover.A / 255.0);
+    }
+
     /// <summary>The outlined button. <paramref name="primary"/> is the accent one (Refresh).</summary>
     public static Button Button(object content, bool primary = false, Thickness? padding = null)
     {
@@ -370,8 +381,10 @@ public static class Ui
             BorderBrush = primary ? OnyxTheme.AccentGlowBrush : OnyxTheme.BorderStrongBrush,
             Foreground = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextBrush,
         };
-        button.Resources["ButtonBackgroundPointerOver"] = primary ? OnyxTheme.AccentFillBrush : OnyxTheme.SurfaceHoverBrush;
-        button.Resources["ButtonBackgroundPressed"] = primary ? OnyxTheme.AccentFillBrush : OnyxTheme.SurfaceHoverBrush;
+        // Solid, over the button's own surface: a see-through fill would show a tinted card behind it.
+        var hover = primary ? OnyxTheme.AccentFillBrush : new SolidColorBrush(HoverOn(OnyxTheme.SurfaceBrush.Color));
+        button.Resources["ButtonBackgroundPointerOver"] = hover;
+        button.Resources["ButtonBackgroundPressed"] = hover;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
         button.Resources["ButtonBorderBrushPressed"] = OnyxTheme.AccentBrush;
         button.Resources["ButtonForegroundPointerOver"] = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextBrush;
@@ -388,7 +401,7 @@ public static class Ui
 
     /// <summary>
     /// Gives every item of a menu, submenus included, hover and press fills
-    /// that follow the app's theme (see <see cref="OnyxTheme.SurfaceHoverBrush"/>).
+    /// that follow the app's theme (see <see cref="OnyxTheme.HoverFillBrush"/>).
     /// Call once the items are added.
     /// </summary>
     public static MenuFlyout Menu(MenuFlyout flyout)
@@ -405,10 +418,10 @@ public static class Ui
             // Toggle and radio items read the Toggle keys; a submenu its own.
             foreach (var kind in new[] { "MenuFlyoutItem", "ToggleMenuFlyoutItem", "MenuFlyoutSubItem" })
             {
-                item.Resources[$"{kind}BackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-                item.Resources[$"{kind}BackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+                item.Resources[$"{kind}BackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+                item.Resources[$"{kind}BackgroundPressed"] = OnyxTheme.HoverFillBrush;
             }
-            item.Resources["MenuFlyoutSubItemBackgroundSubMenuOpened"] = OnyxTheme.SurfaceHoverBrush;
+            item.Resources["MenuFlyoutSubItemBackgroundSubMenuOpened"] = OnyxTheme.HoverFillBrush;
             if (item is MenuFlyoutSubItem sub) MenuItems(sub.Items);
         }
     }

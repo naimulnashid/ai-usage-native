@@ -39,7 +39,7 @@ public sealed class ProjectMenu(PageContext ctx, Action rebuild, Action<string>?
             CornerRadius = new CornerRadius(7),
         };
         OnyxCursor.Hand(button);
-        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Options for {project.Name}");
 

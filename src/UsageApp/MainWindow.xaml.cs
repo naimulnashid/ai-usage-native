@@ -116,7 +116,7 @@ public sealed partial class MainWindow : Window
         var bar = AppWindow.TitleBar;
         bar.ButtonForegroundColor = OnyxTheme.TextDimBrush.Color;
         bar.ButtonInactiveForegroundColor = OnyxTheme.TextFaintBrush.Color;
-        bar.ButtonHoverBackgroundColor = OnyxTheme.SurfaceHoverBrush.Color;
+        bar.ButtonHoverBackgroundColor = Ui.HoverOn(OnyxTheme.TopbarBrush.Color);
         bar.ButtonHoverForegroundColor = OnyxTheme.TextBrush.Color;
         bar.ButtonPressedBackgroundColor = OnyxTheme.BorderStrongBrush.Color;
         bar.ButtonPressedForegroundColor = OnyxTheme.TextBrush.Color;
@@ -404,7 +404,7 @@ public sealed partial class MainWindow : Window
             Content = new FontIcon { Glyph = "", FontSize = 16, Foreground = OnyxTheme.TextDimBrush },
         };
         OnyxCursor.Hand(burger);
-        burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
         burger.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
         burger.Click += (_, _) =>
         {
@@ -448,8 +448,8 @@ public sealed partial class MainWindow : Window
                 BorderThickness = new Thickness(1),
             };
             OnyxCursor.Hand(item);
-            item.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-            item.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+            item.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+            item.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
             ToolTipService.SetToolTip(item, meta.Label);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, meta.Label);
             var id = meta.Id;
@@ -552,8 +552,8 @@ public sealed partial class MainWindow : Window
                 BorderThickness = new Thickness(1),
             };
             OnyxCursor.Hand(tab);
-            tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-            tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+            tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+            tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
             var target = kind;
             tab.Click += (_, _) => Navigate(new Route(target));
             _tabs[kind] = tab;

@@ -276,8 +276,18 @@ public static class Parts
             if (!spend) row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(62) });
-            row.PointerEntered += (_, _) => row.Background = OnyxTheme.SurfaceHoverBrush;
-            row.PointerExited += (_, _) => row.Background = OnyxTheme.TransparentBrush;
+            TextBlock? detail = null;
+            row.PointerEntered += (_, _) =>
+            {
+                row.Background = OnyxTheme.HoverFillBrush;
+                // Faint text is too weak on the hover fill.
+                if (detail is not null) detail.Foreground = OnyxTheme.TextDimBrush;
+            };
+            row.PointerExited += (_, _) =>
+            {
+                row.Background = OnyxTheme.TransparentBrush;
+                if (detail is not null) detail.Foreground = OnyxTheme.TextFaintBrush;
+            };
 
             var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             name.Children.Add(Ui.Swatch(AgentTheme.ModelColor(model)));
@@ -287,7 +297,7 @@ public static class Parts
             var column = 1;
             if (!spend)
             {
-                var detail = Ui.Text($"{Format.Tokens(cell.Input)} in · {Format.Tokens(cell.Output)} out · {Format.Tokens(cell.CacheRead)} cached", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, numeric: true);
+                detail = Ui.Text($"{Format.Tokens(cell.Input)} in · {Format.Tokens(cell.Output)} out · {Format.Tokens(cell.CacheRead)} cached", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, numeric: true);
                 detail.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(detail, column++);
                 row.Children.Add(detail);

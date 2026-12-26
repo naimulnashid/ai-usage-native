@@ -387,8 +387,11 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         foreach (var row in rows)
         {
             row.Opacity = active is null || (string)row.Tag == active ? 1 : 0.34;
-            if ((string)row.Tag == active) row.Background = OnyxTheme.SurfaceHoverBrush;
+            var lit = (string)row.Tag == active;
+            if (lit) row.Background = OnyxTheme.HoverFillBrush;
             else if (active is null) row.Background = OnyxTheme.TransparentBrush;
+            // The "+3" of Others: faint text is too weak on the hover fill.
+            if (row.Children[1] is TextBlock count) count.Foreground = lit ? OnyxTheme.TextDimBrush : OnyxTheme.TextFaintBrush;
         }
     }
 

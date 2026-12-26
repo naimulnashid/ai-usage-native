@@ -140,11 +140,19 @@ public sealed class DataTable
         _grid.Children.Add(wash);
         _washes.Add(wash);
         elements.Add(wash);
+        // Faint text is too weak on the hover fill, so a lit row steps it up.
+        var faint = cells.SelectMany(FaintText).ToList();
         // A lifted row stays lit, wherever the pointer has gone.
-        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = OnyxTheme.SurfaceHoverBrush;
+        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (_dragFrom != index) wash.Background = OnyxTheme.HoverFillBrush;
+            foreach (var text in faint) text.Foreground = OnyxTheme.TextDimBrush;
+        }
         void Unlit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
-            if (_dragFrom != index) wash.Background = OnyxTheme.TransparentBrush;
+            if (_dragFrom == index) return;
+            wash.Background = OnyxTheme.TransparentBrush;
+            foreach (var text in faint) text.Foreground = OnyxTheme.TextFaintBrush;
         }
         wash.PointerEntered += Lit;
         wash.PointerExited += Unlit;
@@ -176,6 +184,14 @@ public sealed class DataTable
         }
         _rowElements.Add(elements);
     }
+
+    private static IEnumerable<TextBlock> FaintText(UIElement? cell) => cell switch
+    {
+        TextBlock text when Equals(text.Foreground, OnyxTheme.TextFaintBrush) => [text],
+        Panel panel => panel.Children.SelectMany(FaintText),
+        Border border => FaintText(border.Child),
+        _ => [],
+    };
 
     /// <summary>Six dots, the usual mark of a handle.</summary>
     private FrameworkElement Grip(int index)
@@ -286,7 +302,8 @@ public sealed class DataTable
         // Where every row sits before anything moves; Translation leaves layout alone.
         _dragRows = _washes.Select(w => ((double)w.ActualOffset.Y, w.ActualHeight)).ToArray();
         foreach (var element in _rowElements[index]) Canvas.SetZIndex(element, 10);
-        _washes[index].Background = OnyxTheme.SurfaceHoverBrush;
+        // Solid: a lifted row passes over the others, whose text would show through.
+        _washes[index].Background = new SolidColorBrush(Ui.HoverOn(OnyxTheme.SurfaceBrush.Color));
         if (_dropLine is null)
         {
             _dropLine = new Border

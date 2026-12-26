@@ -65,6 +65,7 @@ public static class OnyxTheme
     public static readonly SolidColorBrush CanvasBrush = new();
     public static readonly SolidColorBrush SurfaceBrush = new();
     public static readonly SolidColorBrush SurfaceHoverBrush = new();
+    public static readonly SolidColorBrush HoverFillBrush = new();
     public static readonly SolidColorBrush SurfaceInsetBrush = new();
     public static readonly SolidColorBrush PopoverBrush = new();
     public static readonly SolidColorBrush BorderBrush = new();
@@ -140,6 +141,7 @@ public static class OnyxTheme
         CanvasBrush.Color = From(_p.Canvas);
         SurfaceBrush.Color = From(_p.Surface);
         SurfaceHoverBrush.Color = From(_p.SurfaceHover);
+        HoverFillBrush.Color = From(_p.HoverFill);
         SurfaceInsetBrush.Color = From(_p.SurfaceInset);
         PopoverBrush.Color = From(_p.Popover);
         BorderBrush.Color = From(_p.Border);

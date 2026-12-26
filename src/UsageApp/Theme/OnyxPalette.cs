@@ -12,6 +12,7 @@ namespace UsageApp.Theme
         public Color Canvas;
         public Color Surface;
         public Color SurfaceHover;
+        public Color HoverFill;
         public Color SurfaceInset;
         public Color Popover;
         public Color Border;
@@ -91,6 +92,7 @@ namespace UsageApp.Theme
             Canvas = Color.FromArgb(255, 0, 0, 0),
             Surface = Color.FromArgb(255, 10, 10, 11),
             SurfaceHover = Color.FromArgb(255, 17, 17, 20),
+            HoverFill = Color.FromArgb(26, 255, 255, 255),
             SurfaceInset = Color.FromArgb(255, 8, 8, 10),
             Popover = Color.FromArgb(255, 19, 19, 23),
             Border = Color.FromArgb(255, 30, 30, 34),
@@ -171,6 +173,7 @@ namespace UsageApp.Theme
             Canvas = Color.FromArgb(255, 230, 230, 234),
             Surface = Color.FromArgb(255, 255, 255, 255),
             SurfaceHover = Color.FromArgb(255, 236, 239, 244),
+            HoverFill = Color.FromArgb(28, 22, 23, 26),
             SurfaceInset = Color.FromArgb(255, 238, 240, 243),
             Popover = Color.FromArgb(255, 255, 255, 255),
             Border = Color.FromArgb(255, 227, 229, 234),
