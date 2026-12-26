@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.5 - 2026-12-26
+
+- **The theme and settings buttons no longer turn black in the light theme.**
+  After switching from dark to light, they kept the dark theme's hover shade
+  until the app was restarted (since 0.26.4), and the other way round.
+
 ## 0.26.4 - 2026-12-26
 
 - **Hovers are easy to see.** The shade under the pointer on table rows, tabs,

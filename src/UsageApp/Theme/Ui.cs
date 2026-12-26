@@ -365,6 +365,20 @@ public static class Ui
         return OnyxTheme.Mix(ground, Color.FromArgb(255, hover.R, hover.G, hover.B), hover.A / 255.0);
     }
 
+    /// <summary>
+    /// <see cref="HoverOn"/> a surface, repainted with the theme. Shared, not
+    /// made per button: the top bar's buttons outlive a theme switch, and one
+    /// made in dark stayed black in light.
+    /// </summary>
+    private static readonly SolidColorBrush HoverOnSurfaceBrush = HoverOnSurface();
+
+    private static SolidColorBrush HoverOnSurface()
+    {
+        var brush = new SolidColorBrush(HoverOn(OnyxTheme.SurfaceBrush.Color));
+        OnyxTheme.Changed += () => brush.Color = HoverOn(OnyxTheme.SurfaceBrush.Color);
+        return brush;
+    }
+
     /// <summary>The outlined button. <paramref name="primary"/> is the accent one (Refresh).</summary>
     public static Button Button(object content, bool primary = false, Thickness? padding = null)
     {
@@ -382,7 +396,7 @@ public static class Ui
             Foreground = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextBrush,
         };
         // Solid, over the button's own surface: a see-through fill would show a tinted card behind it.
-        var hover = primary ? OnyxTheme.AccentFillBrush : new SolidColorBrush(HoverOn(OnyxTheme.SurfaceBrush.Color));
+        var hover = primary ? OnyxTheme.AccentFillBrush : HoverOnSurfaceBrush;
         button.Resources["ButtonBackgroundPointerOver"] = hover;
         button.Resources["ButtonBackgroundPressed"] = hover;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
