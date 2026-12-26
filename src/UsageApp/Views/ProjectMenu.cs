@@ -272,6 +272,7 @@ public sealed class ProjectMenu(PageContext ctx, Action rebuild, Action<string>?
             PlaceholderText = "Choose a project",
         };
         OnyxCursor.Hand(picker);
+        Ui.Options(picker);
         picker.Resources["ComboBoxDropDownBackground"] = OnyxTheme.PopoverBrush;
         picker.Resources["ComboBoxDropDownBorderBrush"] = OnyxTheme.BorderStrongBrush;
         foreach (var other in others.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
@@ -279,8 +280,12 @@ public sealed class ProjectMenu(PageContext ctx, Action rebuild, Action<string>?
             // Two projects can share a name; the path tells them apart.
             var item = new StackPanel();
             item.Children.Add(Ui.Text(other.Name, TextStyle.Small, 550, selectable: false));
-            item.Children.Add(Ui.Text(other.Cwd ?? other.Id, TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, selectable: false));
+            var path = Ui.Text(other.Cwd ?? other.Id, TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, selectable: false);
+            item.Children.Add(path);
             var entry = new ComboBoxItem { Content = item, Tag = other.Id };
+            // Faint text is too weak on the hover fill.
+            entry.PointerEntered += (_, _) => path.Foreground = OnyxTheme.TextDimBrush;
+            entry.PointerExited += (_, _) => path.Foreground = OnyxTheme.TextFaintBrush;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(entry, $"{other.Name}, {other.Cwd ?? other.Id}");
             picker.Items.Add(entry);
         }

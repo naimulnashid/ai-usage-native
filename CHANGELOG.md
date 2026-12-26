@@ -3,6 +3,13 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.6 - 2026-12-26
+
+- **Drop-down lists show what you are pointing at.** In the range, sort and merge lists, the shade
+  under the pointer was barely visible, most of all in the light theme. It is
+  now as clear as in the menus, and the mark beside the chosen row wears the
+  app's own colour instead of Windows'.
+
 ## 0.26.5 - 2026-12-26
 
 - **The theme and settings buttons no longer turn black in the light theme.**
