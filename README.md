@@ -175,7 +175,8 @@ download (see [Download](#download)).
 The setup offers to open the app when it finishes; after that, open **AI
 Usage** from the Start menu (or `AIUsage.exe` from the zip). It finds
 the transcripts in their default folders on its own, `%USERPROFILE%\.claude\projects\`
-for Claude Code, `%USERPROFILE%\.codex\sessions\` for Codex and
+for Claude Code, `%USERPROFILE%\.codex\sessions\` for Codex (the older
+sessions it compresses included) and
 `%USERPROFILE%\.gemini\antigravity\conversations\` for Antigravity (plus the
 older IDE build's `antigravity-ide\conversations\`), and shows the overview for
 Claude Code. Switch agents from the sidebar.
@@ -394,7 +395,7 @@ flowchart LR
 
 | Part | What it does |
 |---|---|
-| [`src/UsageCore`](src/UsageCore) | Reads the transcripts, prices them, keeps the archive, and does the view math. No UI, so the CLI and the tests use it as is. Antigravity's SQLite files are read with [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/), read-only. |
+| [`src/UsageCore`](src/UsageCore) | Reads the transcripts, prices them, keeps the archive, and does the view math. No UI, so the CLI and the tests use it as is. Antigravity's SQLite files are read with [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/), read-only; Codex's compressed sessions with [ZstdSharp](https://github.com/oleg-st/ZstdSharp). |
 | [`src/UsageApp`](src/UsageApp) | The WinUI 3 app. Pages are built in C# from one set of element builders; charts are drawn on XAML shapes rather than a chart library. [Svg.Skia](https://github.com/wieslawsoltes/Svg.Skia) draws SVG logos, [H.NotifyIcon](https://github.com/HavenDV/H.NotifyIcon) the tray icon. One exe runs as two processes: the tray icon, which never loads WinUI, and the window (`AIUsage.exe --dashboard`), which the tray starts and which ends when closed. |
 | [`src/UsageCli`](src/UsageCli) | `aiusage parse <agent>` prints the diagnostics and totals; `aiusage demo-data` writes invented transcripts. |
 | [`tests/UsageCore.Tests`](tests/UsageCore.Tests) | xUnit v3 tests for the parsers, pricing, archive and settings. Fixtures are written at run time. |

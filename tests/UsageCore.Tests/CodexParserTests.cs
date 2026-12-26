@@ -323,4 +323,75 @@ public class CodexParserTests
         Assert.Equal(60, longest?.RuntimeSeconds);
         Assert.Equal(1, longest?.SubagentThreads);
     }
+
+    private static string OneTurn(TempDir tmp, string threadId, long output)
+    {
+        Rollout(tmp, threadId,
+            SessionMeta("2026-08-01T10:00:00Z", Cwd),
+            TurnContext("2026-08-01T10:00:00Z", "test-model"),
+            TokenCount(new Totals("2026-08-01T10:01:00Z", 100, 0, output)));
+        return tmp.Combine("sessions", "2026", "08", "01", Fixtures.Rollout(threadId));
+    }
+
+    [Fact]
+    public void ReadsACompressedSessionAsThePlainOne()
+    {
+        using var tmp = new TempDir();
+        var file = OneTurn(tmp, Thread, 50);
+        var plain = Parse(tmp.Path);
+        Compress(file);
+        var packed = Parse(tmp.Path);
+
+        Assert.Equal(50, packed.Global.Combined.Output);
+        Assert.Equal(plain.Global.Combined.CostUsd, packed.Global.Combined.CostUsd);
+        Assert.Equal(plain.Global.Combined.RuntimeSeconds, packed.Global.Combined.RuntimeSeconds);
+        Assert.Equal(Thread, packed.Projects.Single().Sessions.Single().SessionId);
+        Assert.Empty(packed.Diagnostics.Warnings);
+    }
+
+    [Fact]
+    public void ASessionInBothFormsIsCountedOnce_FromThePlainFile()
+    {
+        using var tmp = new TempDir();
+        var file = OneTurn(tmp, Thread, 50);
+        Compress(file, keepPlain: true);
+        // Resumed: the plain file has moved on, the compressed one has not.
+        OneTurn(tmp, Thread, 80);
+        // Codex's half-written compression is not a session either.
+        File.Copy(file, Path.Combine(Path.GetDirectoryName(file)!, "rollout-compress-locked-x.tmp"));
+
+        var report = Parse(tmp.Path);
+        Assert.Equal(1, report.Diagnostics.FilesScanned);
+        Assert.Equal(80, report.Global.Combined.Output);
+    }
+
+    [Fact]
+    public void ADamagedCompressedSessionIsReportedAndTheRestStillCounts()
+    {
+        using var tmp = new TempDir();
+        OneTurn(tmp, Thread, 50);
+        var cut = Compress(OneTurn(tmp, Guardian, 7));
+        var whole = File.ReadAllBytes(cut);
+        foreach (byte[] bad in new[] { whole[..(whole.Length / 2)], whole[..^1], "not zstd at all"u8.ToArray() })
+        {
+            File.WriteAllBytes(cut, bad);
+            var report = Parse(tmp.Path);
+            Assert.Equal(50, report.Global.Combined.Output);
+            Assert.Equal(1, report.Diagnostics.FilesFailed);
+            Assert.Single(report.Diagnostics.Warnings);
+        }
+    }
+
+    [Fact]
+    public void ASessionCodexSwapsAfterTheFolderWasListedIsStillRead()
+    {
+        using var tmp = new TempDir();
+        var plain = OneTurn(tmp, Thread, 50);
+        var packed = Compress(plain);
+        using (var reader = CodexParser.Open(plain, new LineBuffer())) Assert.True(reader.TryReadLine(out _));
+
+        OneTurn(tmp, Thread, 50);
+        File.Delete(packed);
+        using (var reader = CodexParser.Open(packed, new LineBuffer())) Assert.True(reader.TryReadLine(out _));
+    }
 }

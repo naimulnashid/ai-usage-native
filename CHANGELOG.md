@@ -3,6 +3,16 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.2 - 2026-12-26
+
+- **Codex's older sessions are read again.** Codex compresses a session it has
+  not touched for a week, and the app did not know those files. Days already
+  in its history kept their numbers, but session counts, Peak hour, Peak
+  tokens and Longest chat left those sessions out, and a first install missed
+  their days altogether.
+- **Codex refreshes read only what changed**, as Claude Code's and
+  Antigravity's do.
+
 ## 0.26.1 - 2026-12-26
 
 - **Much faster refresh.** Only the Claude Code and Antigravity transcripts

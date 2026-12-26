@@ -135,8 +135,17 @@ internal sealed class ByteLineReader(Stream stream, int maxLineBytes = ByteLineR
         shared?.Keep(_buffer);
     }
 
-    public static ByteLineReader Open(string path, LineBuffer shared) =>
-        new(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan), shared: shared);
+    /// <summary>
+    /// Opens a transcript, unpacking a <c>.zst</c> one as it is read. A damaged
+    /// one throws from the read: <c>ZstdException</c>, or an IOException when it
+    /// is cut short.
+    /// </summary>
+    public static ByteLineReader Open(string path, LineBuffer shared)
+    {
+        Stream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
+        if (path.EndsWith(".zst", StringComparison.OrdinalIgnoreCase)) file = new ZstdSharp.DecompressionStream(file, leaveOpen: false);
+        return new(file, shared: shared);
+    }
 }
 
 /// <summary>

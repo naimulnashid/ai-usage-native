@@ -97,6 +97,8 @@ public sealed class TranscriptWatcher : IDisposable
                 watcher.Filters.Add("*.db-wal");
             }
             else watcher.Filters.Add("*.jsonl");
+            // Codex swaps an old session for a compressed one, and back on resume.
+            if (provider == ProviderId.Codex) watcher.Filters.Add("*.jsonl.zst");
             void Changed(object? sender, FileSystemEventArgs e) => _ui.TryEnqueue(() => Schedule(provider));
             watcher.Changed += Changed;
             watcher.Created += Changed;

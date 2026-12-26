@@ -15,6 +15,9 @@
   <ItemGroup>
     <!-- Antigravity keeps its conversations in SQLite; nothing else reads it. -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- Codex compresses its older sessions with zstd, which .NET 10 cannot
+         read. Plain C#, no native file, no dependencies of its own. -->
+    <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
   </ItemGroup>
 
   <ItemGroup>

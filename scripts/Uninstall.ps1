@@ -59,7 +59,7 @@ $OwnedFiles = [ordered]@{
   'config' = @('settings.json', 'projects.json', 'codex-projects.json', 'antigravity-projects.json',
     'pricing.json', 'codex-pricing.json', 'antigravity-pricing.json')
   'history' = @('claude-history.json', 'codex-history.json', 'antigravity-history.json')
-  'cache' = @('claude-transcripts.bin', 'antigravity-transcripts.bin')
+  'cache' = @('claude-transcripts.bin', 'codex-transcripts.bin', 'antigravity-transcripts.bin')
 }
 # Logos are named after projects, so these folders are matched by image type.
 $LogoFolders = @('project-logos\claude', 'project-logos\codex', 'project-logos\antigravity', 'project-logos\combined')

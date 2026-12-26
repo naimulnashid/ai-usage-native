@@ -9,6 +9,7 @@ publish/
 # Transcript-derived data must never be committed: transcripts hold real code
 # and paths from other projects. Tests build their fixtures at run time.
 *.jsonl
+*.jsonl.zst
 demo-data/
 out/
 

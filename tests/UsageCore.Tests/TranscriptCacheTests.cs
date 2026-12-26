@@ -177,4 +177,52 @@ public class TranscriptCacheTests
         Assert.True(new FileInfo(db + "-wal").Length > 0);
         Assert.Equal(1, Same(AntigravityParser.Parse, tmp.Path, cache).Global.Combined.Messages);
     }
+
+    [Fact]
+    public void ACodexSessionKeepsEverythingItSaid_AndIsReadAgainWhenCompressed()
+    {
+        using var tmp = new TempDir();
+        var dir = tmp.Combine("sessions", "2026", "08", "01");
+        var chat = Path.Combine(dir, Rollout("00000000-0000-0000-0000-00000000000a"));
+        var first = new Totals("2026-08-01T10:02:00Z", 400, 300, 50, Reasoning: 20, LastInput: 400);
+        // Over the long-context line, a repeat, a restart of the counter, and a turn
+        // whose own figure disagrees: each is a field of its own in the cache.
+        var second = new Totals("2026-08-01T10:03:00Z", 3_000_400, 800, 100, Reasoning: 30, LastInput: 3_000_000);
+        var restarted = new Totals("2026-08-01T10:05:00Z", 10, 0, 5, LastTotal: 999);
+        WriteLines(chat,
+            SessionMeta("2026-08-01T10:00:00Z", Cwd),
+            TokenCount(new Totals("2026-08-01T10:01:00Z", 100, 0, 10)),
+            TurnContext("2026-08-01T10:01:30Z", "test-model"),
+            TokenCount(first, new Totals("", 100, 0, 10)),
+            TokenCount(second, first),
+            TokenCount(second with { Ts = "2026-08-01T10:04:00Z" }, first),
+            TurnContext("2026-08-01T10:04:30Z", "cheap-model", @"C:\Users\you\Projects\Other"),
+            TokenCount(restarted),
+            "not json");
+        WriteLines(Path.Combine(dir, Rollout("00000000-0000-0000-0000-00000000000b")),
+            SessionMeta("2026-08-01T10:00:00Z", Cwd, new System.Text.Json.Nodes.JsonObject
+            {
+                ["parent_thread_id"] = "00000000-0000-0000-0000-00000000000a",
+                ["thread_source"] = "subagent",
+                ["source"] = new System.Text.Json.Nodes.JsonObject { ["subagent"] = new System.Text.Json.Nodes.JsonObject { ["other"] = "guardian" } },
+            }),
+            TurnContext("2026-08-01T10:00:00Z", "cheap-model"),
+            TokenCount(new Totals("2026-08-01T10:01:00Z", 100, 0, 10)));
+        var cache = tmp.Combine("cache", "codex.bin");
+        UsageReport Parse(string? file) => CodexParser.Parse(new ParseOptions
+        {
+            Root = tmp.Path, Pricing = CodexParserTests.Tiered(), Settings = Settings(), ProjectConfig = Config.ProjectConfig.None, Now = () => Now, CacheFile = file,
+        });
+
+        var read = Parse(null);
+        Assert.Equal((1L, 1, 1, 1L), (read.Diagnostics.DuplicateLinesSkipped, read.Diagnostics.CounterResets, read.Diagnostics.ReconcileFailures, read.Diagnostics.LongContextRequests));
+        Assert.Equal(1, read.Activity.SubagentSessions);
+        Assert.Equal(Json(read), Json(Parse(cache)));
+        using (new FileStream(chat, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.Equal(Json(read), Json(Parse(cache)));
+
+        Compress(chat);
+        var packed = Parse(cache);
+        Assert.Equal(Json(Parse(null)), Json(packed));
+        Assert.Equal(Json(read).Replace(Path.GetFileName(chat), ""), Json(packed).Replace(Path.GetFileName(chat) + ".zst", ""));
+    }
 }

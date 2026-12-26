@@ -139,6 +139,19 @@ public static class Fixtures
 
     public static string Rollout(string threadId) => $"rollout-2026-08-01T12-00-00-{threadId}.jsonl";
 
+    /// <summary>Replaces a rollout with its compressed form, as Codex does, and returns that file.</summary>
+    public static string Compress(string plain, bool keepPlain = false)
+    {
+        var packed = plain + ".zst";
+        using (var file = File.Create(packed))
+        using (var zstd = new ZstdSharp.CompressionStream(file, 3))
+        {
+            zstd.Write(File.ReadAllBytes(plain));
+        }
+        if (!keepPlain) File.Delete(plain);
+        return packed;
+    }
+
     /* Config */
 
     /// <summary>Round numbers, so expected costs are obvious by hand.</summary>

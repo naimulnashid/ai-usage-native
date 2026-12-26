@@ -27,6 +27,10 @@ namespace UsageCore.Parsing;
 /// compacted auto-review thread opens with a <c>token_count</c> before any
 /// <c>turn_context</c>, carrying the running total of windows the file no
 /// longer holds; those readings take the file's first model.</para>
+/// <para><b>A session left alone for a week is compressed</b>, to the same
+/// name plus <c>.zst</c>, and unpacked again when it is resumed (Codex's own
+/// <c>rollout/src/compression.rs</c>, checked 2026-12-26). The two are one
+/// session: where both exist the plain file is the live one.</para>
 /// The filename carries LOCAL time while every timestamp inside is UTC.
 /// </remarks>
 public static partial class CodexParser
@@ -108,13 +112,15 @@ public static partial class CodexParser
 
         var threadNames = LoadThreadNames(home, diagnostics.Warnings);
 
-        var fileRecords = new FileRecords[files.Count];
         var pool = new StringPool();
-        Parallel.For(0, files.Count, () => new LineBuffer(), (i, _, buffer) =>
-        {
-            fileRecords[i] = ReadFile(files[i], nowMs, pool, buffer);
-            return buffer;
-        }, _ => { });
+        var fileRecords = TranscriptCache.ReadAll(
+            options.CacheFile,
+            [.. files.Select(f => f.Abs)],
+            FileStamp.Of,
+            (i, buffer) => ReadFile(files[i], nowMs, pool, buffer),
+            fr => fr.Diag.Repeatable,
+            WriteRecords,
+            (r, i) => ReadRecords(r, files[i]));
         foreach (var fr in fileRecords)
         {
             fr.Diag.MergeInto(diagnostics);
@@ -269,6 +275,27 @@ public static partial class CodexParser
         return ReportShaping.Finish(ProviderId.Codex, sessionsRoot, settings, pricing, diagnostics, acc, projects, sessions, nowMs);
     }
 
+    private const string PlainSuffix = ".jsonl";
+    private const string ZstdSuffix = ".zst";
+
+    private static bool IsCompressed(string file) => file.EndsWith(PlainSuffix + ZstdSuffix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The compressed name of a plain rollout, or the plain name of a compressed one.</summary>
+    private static string OtherForm(string file) => IsCompressed(file) ? file[..^ZstdSuffix.Length] : file + ZstdSuffix;
+
+    /// <summary>Opens a rollout in whichever form it is in now: Codex can swap the two after the folder was listed.</summary>
+    internal static ByteLineReader Open(string file, LineBuffer buffer)
+    {
+        try
+        {
+            return ByteLineReader.Open(file, buffer);
+        }
+        catch (FileNotFoundException) when (File.Exists(OtherForm(file)))
+        {
+            return ByteLineReader.Open(OtherForm(file), buffer);
+        }
+    }
+
     private static List<DiscoveredFile> Discover(string home, List<string> warnings)
     {
         var result = new List<DiscoveredFile>();
@@ -288,10 +315,11 @@ public static partial class CodexParser
                 warnings.Add($"Skipped unreadable directory {dir}: {ex.Message}");
                 return;
             }
+            var plain = entries.Where(f => f.EndsWith(PlainSuffix, StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var file in entries.Order(StringComparer.Ordinal))
             {
-                if (!file.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) continue;
-                var stem = Path.GetFileNameWithoutExtension(file);
+                if (!plain.Contains(file) && (!IsCompressed(file) || plain.Contains(OtherForm(file)))) continue;
+                var stem = Path.GetFileNameWithoutExtension(IsCompressed(file) ? OtherForm(file) : file);
                 var match = TrailingUuid().Match(stem);
                 result.Add(new DiscoveredFile(file, Path.GetRelativePath(home, file).Replace('\\', '/'), match.Success ? match.Value : stem));
             }
@@ -412,7 +440,7 @@ public static partial class CodexParser
 
         try
         {
-            using var reader = ByteLineReader.Open(file.Abs, buffer);
+            using var reader = Open(file.Abs, buffer);
             while (reader.TryReadLine(out var bytes))
             {
                 if (bytes.IsEmpty) continue;
@@ -518,11 +546,90 @@ public static partial class CodexParser
             }
             fr.Diag.CountOversized(reader, file.Rel);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ZstdSharp.ZstdException)
         {
             fr.Diag.FilesFailed++;
             fr.Diag.Warnings.Add($"Error reading {file.Rel}: {ex.Message}");
         }
+        return fr;
+    }
+
+    /// <summary>Everything <see cref="ReadFile"/> found, for the cache. <see cref="ReadRecords"/> is its mirror.</summary>
+    private static void WriteRecords(CacheWriter w, FileRecords fr)
+    {
+        fr.Diag.Write(w);
+        w.Optional(fr.FirstTimestampMs);
+        w.Optional(fr.LastTimestampMs);
+        w.Shared(fr.Cwd);
+        w.Write(fr.IsSubagent);
+        w.Shared(fr.ParentThreadId);
+        w.Shared(fr.SubagentKind);
+        w.Write(fr.Reconciled);
+        w.Write(fr.CounterResets);
+        w.Write(fr.Repeats);
+
+        w.Write(fr.Events.Count);
+        foreach (var ev in fr.Events)
+        {
+            w.Optional(ev.TimestampMs);
+            w.Shared(ev.Model);
+            w.Shared(ev.Cwd);
+            w.Write7BitEncodedInt64(ev.Tokens.Input);
+            w.Write7BitEncodedInt64(ev.Tokens.Output);
+            w.Write7BitEncodedInt64(ev.Tokens.CacheRead);
+            w.Write7BitEncodedInt64(ev.Tokens.CacheWrite5m);
+            w.Optional(ev.Tokens.Reasoning);
+            w.Write7BitEncodedInt64(ev.PromptTokens);
+        }
+
+        w.Write(fr.Ticks.Count);
+        long previous = 0;
+        foreach (var tick in fr.Ticks)
+        {
+            // As the step from the line before: a byte or two instead of eight.
+            w.Write7BitEncodedInt64(tick.TimestampMs - previous);
+            previous = tick.TimestampMs;
+            w.Shared(tick.Model);
+            w.Shared(tick.Cwd);
+        }
+    }
+
+    private static FileRecords ReadRecords(CacheReader r, DiscoveredFile file)
+    {
+        var fr = new FileRecords(file);
+        fr.Diag.Read(r);
+        fr.FirstTimestampMs = r.Optional();
+        fr.LastTimestampMs = r.Optional();
+        fr.Cwd = r.Shared();
+        fr.IsSubagent = r.ReadBoolean();
+        fr.ParentThreadId = r.Shared();
+        fr.SubagentKind = r.Shared();
+        fr.Reconciled = r.ReadBoolean();
+        fr.CounterResets = r.ReadInt32();
+        fr.Repeats = r.ReadInt64();
+
+        var events = r.ReadInt32();
+        fr.Events.Capacity = events;
+        for (var n = 0; n < events; n++)
+        {
+            fr.Events.Add(new UsageEvent(
+                TimestampMs: r.Optional(),
+                Model: r.Shared()!,
+                Cwd: r.Shared(),
+                Tokens: new TokenCounts(
+                    Input: r.Read7BitEncodedInt64(),
+                    Output: r.Read7BitEncodedInt64(),
+                    CacheRead: r.Read7BitEncodedInt64(),
+                    CacheWrite5m: r.Read7BitEncodedInt64(),
+                    CacheWrite1h: 0,
+                    Reasoning: r.Optional()),
+                PromptTokens: r.Read7BitEncodedInt64()));
+        }
+
+        var ticks = r.ReadInt32();
+        fr.Ticks.Capacity = ticks;
+        long previous = 0;
+        for (var n = 0; n < ticks; n++) fr.Ticks.Add(new Tick(previous += r.Read7BitEncodedInt64(), r.Shared(), r.Shared()));
         return fr;
     }
 

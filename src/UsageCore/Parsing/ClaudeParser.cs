@@ -17,7 +17,7 @@ public sealed class ParseOptions
 
     /// <summary>
     /// Where what each file said is kept between parses (<see cref="TranscriptCache"/>);
-    /// null reads every file. Codex does not use it.
+    /// null reads every file.
     /// </summary>
     public string? CacheFile { get; init; }
 
