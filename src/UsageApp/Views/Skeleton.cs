@@ -121,6 +121,12 @@ public static class Skeleton
                 if (!IsGround(panel.Background)) panel.Background = bar;
                 foreach (var child in panel.Children) Walk(child, bar);
                 return;
+            case OnyxPicker picker:
+                // A range menu in a card head ("Last 30 days"): a field of its own size, no text, no chevron.
+                picker.Background = picker.BorderBrush = bar;
+                if (picker.Content is UIElement face) face.Opacity = 0;
+                picker.IsTabStop = false;
+                return;
             case Button button:
                 // A chip is a pill of its own size: no label, no edge, no accent,
                 // and not a stop for Tab (hit testing is off, the keyboard is not).
@@ -144,13 +150,6 @@ public static class Skeleton
                 field.PlaceholderText = "";
                 field.IsTabStop = false;
                 return;
-            case ComboBox menu:
-                // A range menu in a card head ("Last 30 days"): a field of its own size, no text, no chevron.
-                menu.Background = menu.BorderBrush = bar;
-                menu.Foreground = OnyxTheme.TransparentBrush;
-                menu.Loaded += (_, _) => HideChevron(menu);
-                menu.IsTabStop = false;
-                return;
             case ContentControl control:
                 Walk(control.Content, bar);
                 return;
@@ -160,17 +159,6 @@ public static class Skeleton
             case Viewbox box:
                 Walk(box.Child, bar);
                 return;
-        }
-    }
-
-    /// <summary>The chevron is in the template, with a theme colour of its own, so it is found once it exists.</summary>
-    private static void HideChevron(DependencyObject node)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-        {
-            var child = VisualTreeHelper.GetChild(node, i);
-            if (child is FrameworkElement { Name: "DropDownGlyph" } glyph) glyph.Opacity = 0;
-            else HideChevron(child);
         }
     }
 

@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.7 - 2026-12-26
+
+- **Drop-downs open under their button, and nothing moves.** Opening a range or sort list used
+  to shrink the button to its arrow, jump it to the right and stretch what was
+  beside it, with the list on top. The button now keeps its size.
+
 ## 0.26.6 - 2026-12-26
 
 - **Drop-down lists show what you are pointing at.** In the range, sort and merge lists, the shade

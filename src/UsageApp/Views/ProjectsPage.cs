@@ -141,11 +141,6 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         filter.SelectionHighlightColor = OnyxTheme.AccentBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, "Filter projects by name or folder");
         _search = filter;
-        var sort = RangePicker.Menu();
-        foreach (var option in SortOptions)
-            sort.Items.Add(new ComboBoxItem { Content = SortLabel(option), Tag = option, FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small) });
-        sort.SelectedIndex = Array.IndexOf(SortOptions, _sort);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(sort, "Sort projects by");
         var clear = Ui.Button(new FontIcon { Glyph = "\uE894", FontSize = 13 }, padding: new Thickness(10, 7, 10, 7));
         Ui.SetTip(clear, "Clear filter and sort");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(clear, "Clear filter and sort");
@@ -189,16 +184,15 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             _filter = filter.Text;
             Fill(rise: false);
         };
-        sort.SelectionChanged += (_, _) =>
+        var sort = new OnyxPicker("Sort projects by", [.. SortOptions.Select(SortLabel)], Array.IndexOf(SortOptions, _sort), i =>
         {
-            if (sort.SelectedItem is not ComboBoxItem { Tag: ProjectSort chosen }) return;
-            _sort = chosen;
+            _sort = SortOptions[i];
             Fill(rise: false);
-        };
+        });
         clear.Click += (_, _) =>
         {
             filter.Text = "";
-            sort.SelectedIndex = 0;
+            sort.Choose(0);
             filter.Focus(FocusState.Programmatic);
         };
 
