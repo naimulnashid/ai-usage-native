@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.3 - 2026-12-26
+
+- **The .NET inside the app is up to date.** It moves from 10.0.12 to 10.0.16,
+  which brings Microsoft's security fixes since September. Nothing else
+  changed.
+
 ## 0.26.2 - 2026-12-26
 
 - **Codex's older sessions are read again.** Codex compresses a session it has
