@@ -120,7 +120,8 @@ const poster = await getImage({ src: still, format: 'webp', quality: 84 });
     display: block;
     width: 100%;
     height: auto;
-    border: 1px solid var(--border);
+    /* The film is nearly as dark as the page: the card border would not show. */
+    border: 2px solid var(--border-input);
     border-radius: var(--radius);
     background: var(--canvas);
     box-shadow: var(--shadow-pop);
