@@ -513,20 +513,10 @@ public sealed class RankChart : ChartSurface
             var first = _splitLabels is null ? bar.Value : bar.Split?.First ?? bar.Value;
             var second = _splitLabels is null ? 0 : bar.Split?.Second ?? 0;
             var firstW = Math.Max(0, X(first) - plotLeft);
-            var secondW = Math.Max(0, X(first + second) - X(first));
-            // The radius goes on the half that ends the bar.
-            if (firstW > 0)
-                layer.Children.Add(new Path
-                {
-                    Data = ChartKit.RoundedRight(new Rect(plotLeft, centre - barH / 2, firstW, barH), secondW > 0 ? 0 : 6),
-                    Fill = new SolidColorBrush(color),
-                });
-            if (secondW > 0)
-                layer.Children.Add(new Path
-                {
-                    Data = ChartKit.RoundedRight(new Rect(plotLeft + firstW, centre - barH / 2, secondW, barH), 6),
-                    Fill = new SolidColorBrush(OnyxTheme.Tint(color)),
-                });
+            var wholeW = Math.Max(0, X(first + second) - plotLeft);
+            var halves = ChartKit.SplitBar(new Rect(plotLeft, centre - barH / 2, wholeW, barH), firstW, 6, up: false);
+            if (halves.First is { } one) layer.Children.Add(new Path { Data = one, Fill = new SolidColorBrush(color) });
+            if (halves.Second is { } two) layer.Children.Add(new Path { Data = two, Fill = new SolidColorBrush(OnyxTheme.Tint(color)) });
         }
         Plot.Children.Add(layer);
         if (animate) ChartKit.GrowRight(layer, plotLeft);

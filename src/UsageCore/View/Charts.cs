@@ -385,4 +385,22 @@ public static class ChartScale
         }
         return keep;
     }
+
+    /// <summary>
+    /// How many labels to step over on an axis that shows every one (hours,
+    /// weekdays): 1 while they all clear each other by <paramref name="gap"/>,
+    /// else the smallest even step that does. Even, from the first label, so
+    /// 00 02 04 still reads as a clock, where ThinLabels would leave odd hours.
+    /// </summary>
+    public static int LabelStep(IReadOnlyList<double> centres, IReadOnlyList<double> widths, double gap)
+    {
+        foreach (var step in (int[])[1, 2, 3, 4, 6, 8, 12])
+        {
+            var clear = true;
+            for (var i = step; i < centres.Count && clear; i += step)
+                clear = centres[i] - centres[i - step] >= (widths[i] + widths[i - step]) / 2 + gap;
+            if (clear) return step;
+        }
+        return Math.Max(1, centres.Count);
+    }
 }
