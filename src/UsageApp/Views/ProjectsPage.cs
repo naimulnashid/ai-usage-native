@@ -24,6 +24,8 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
 {
     private readonly ProjectMenu _menu = new(ctx, () => ctx.Navigate(new Route(PageKind.Projects)));
     private bool _showAll;
+    // Cards rise once, when the page is first seen; a refresh or a hide redraws them in place.
+    private bool _seen;
 
     // Kept for the page's life, so a refresh or a hide keeps what was typed.
     private string _filter = "";
@@ -77,6 +79,8 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             return page;
         }
 
+        var rise = !_seen;
+        _seen = Placeholder.Real(data.Report) is not null;
         var total = report.Global.Combined.CostUsd;
         var hidden = ctx.State.Hidden.For(meta.Id);
 
@@ -98,20 +102,34 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         donuts.Children.Add(spendPanel);
         Grid.SetColumn(tokenPanel, 1);
         donuts.Children.Add(tokenPanel);
-        Ui.Rise(donuts);
+        if (rise) Ui.Rise(donuts);
         page.Children.Add(donuts);
 
         // Hidden projects leave the LIST only; every total still counts them.
-        var hiddenCount = report.Projects.Count(p => hidden.Contains(p.Id));
-        var expanded = _showAll && hiddenCount > 0;
-        var listed = expanded ? report.Projects : report.Projects.Where(p => !hidden.Contains(p.Id)).ToList();
+        // List | Grid redraws the list alone, never the rings above it.
+        page.Children.Add(OnyxRedrawable.Of((redraw, first) =>
+            ProjectList(meta, report, total, hidden, colors, redraw, first && rise)));
+        return Placeholder.Real(data.Report) is null ? Skeleton.Apply(page) : page;
+    }
+
+    /// <summary>
+    /// The filter row, the projects, and the button that opens the hidden ones
+    /// below itself. Opening touches nothing already on the page: the hidden
+    /// cards are built then, and only they appear.
+    /// </summary>
+    private StackPanel ProjectList(ProviderMeta meta, UsageReport report, double total, IReadOnlySet<string> hidden,
+        Dictionary<string, (string Hex, ProjectColorSource Source)> colors, Action redraw, bool rise)
+    {
+        var page = new StackPanel();
+        var visible = report.Projects.Where(p => !hidden.Contains(p.Id)).ToList();
+        var tucked = report.Projects.Where(p => hidden.Contains(p.Id)).ToList();
         var own = ProjectSettings.Load(meta.Id);
+        bool Open() => _showAll && tucked.Count > 0;
 
         // Filter and sort (rulebook: ui, "Filters" and "Sorting a list or grid
         // of cards"): a search box across the row, the sort menu at its right,
         // a clear button at the end once either is set. Typing refills the
         // list only, so the box keeps focus.
-        var cards = new Border();
         var filter = new TextBox
         {
             Text = _filter,
@@ -140,62 +158,74 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         filter.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
         filter.SelectionHighlightColor = OnyxTheme.AccentBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, "Filter projects by name or folder");
-        _search = filter;
         var clear = Ui.Button(new FontIcon { Glyph = "\uE894", FontSize = 13 }, padding: new Thickness(10, 7, 10, 7));
         Ui.SetTip(clear, "Clear filter and sort");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(clear, "Clear filter and sort");
 
         var grid = ctx.Prefs.ProjectsView == "grid";
-        void Fill(bool rise)
+        var cards = new Border();
+        // Below the button, whatever the sort (rulebook: ui, "Hide, do not delete").
+        var opened = new Border { Margin = new Thickness(0, 20, 0, 0) };
+        var none = Ui.Text("", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
+        none.Margin = new Thickness(0, 4, 0, 14);
+
+        List<ProjectSummary> Matching(IEnumerable<ProjectSummary> projects)
         {
             var query = _filter.Trim();
-            IEnumerable<ProjectSummary> shown = listed;
             if (query.Length > 0)
-                shown = shown.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                projects = projects.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                     || (p.Cwd ?? p.Id).Contains(query, StringComparison.OrdinalIgnoreCase));
-            var ordered = Sorted(shown, _sort).ToList();
+            return Sorted(projects, _sort).ToList();
+        }
+        Panel Cards(List<ProjectSummary> projects, bool rising)
+        {
             // List or Grid (as the siblings' Table | Grid): the same cards'
             // facts, the grid's smaller.
             // Four a row, as the score cards are (owner, 2026-12-18), stepping
             // down only where four would not fit.
-            Panel Host() => grid
+            Panel host = grid
                 ? new FitGrid(width => width > 900 ? 4 : width > 450 ? 2 : 1) { Gap = 14, Margin = new Thickness(0, 0, 0, 14) }
                 : new StackPanel();
-            // Hidden projects come after all the others whatever the sort
-            // (rulebook: ui, "Hide, do not delete"), in a panel of their own so
-            // the grid starts them on a new row. OrderBy is stable: each group
-            // keeps the chosen order.
-            ordered = [.. ordered.OrderBy(p => hidden.Contains(p.Id))];
-            var groups = new StackPanel();
-            for (var i = 0; i < ordered.Count; i++)
+            for (var i = 0; i < projects.Count; i++)
             {
-                var p = ordered[i];
-                if (i == 0 || hidden.Contains(p.Id) != hidden.Contains(ordered[i - 1].Id)) groups.Children.Add(Host());
+                var p = projects[i];
                 var card = grid
                     ? GridCard(meta, p, total, hidden.Contains(p.Id), colors[p.Id], report.Projects, own)
                     : ProjectCard(meta, p, total, hidden.Contains(p.Id), colors[p.Id], report.Projects, own);
-                if (rise) Ui.Rise(card, Math.Min(i * (grid ? 22 : 40), 360));
-                ((Panel)groups.Children[^1]).Children.Add(card);
+                if (rising) Ui.Rise(card, Math.Min(i * (grid ? 22 : 40), 360));
+                host.Children.Add(card);
             }
-            cards.Child = groups;
-            if (ordered.Count == 0 && listed.Count > 0)
-            {
-                var none = Ui.Text($"No project matches “{query}”.{(hiddenCount > 0 && !expanded ? " Hidden projects are not searched." : "")}", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
-                none.Margin = new Thickness(0, 4, 0, 14);
-                cards.Child = none;
-            }
+            return host;
+        }
+        void FillHidden()
+        {
+            opened.Child = Open() ? Cards(Matching(tucked), false) : null;
+            opened.Visibility = Open() ? Visibility.Visible : Visibility.Collapsed;
+        }
+        void Tell()
+        {
+            var query = _filter.Trim();
+            var found = Matching(visible).Count > 0 || (Open() && Matching(tucked).Count > 0);
+            none.Text = $"No project matches “{query}”.{(tucked.Count > 0 && !Open() ? " Hidden projects are not searched." : "")}";
+            none.Visibility = query.Length > 0 && !found ? Visibility.Visible : Visibility.Collapsed;
             clear.Visibility = query.Length > 0 || _sort != ProjectSort.Spend ? Visibility.Visible : Visibility.Collapsed;
+        }
+        void Fill(bool rising)
+        {
+            cards.Child = Cards(Matching(visible), rising);
+            FillHidden();
+            Tell();
         }
 
         filter.TextChanged += (_, _) =>
         {
             _filter = filter.Text;
-            Fill(rise: false);
+            Fill(false);
         };
         var sort = new OnyxPicker("Sort projects by", [.. SortOptions.Select(SortLabel)], Array.IndexOf(SortOptions, _sort), i =>
         {
             _sort = SortOptions[i];
-            Fill(rise: false);
+            Fill(false);
         });
         clear.Click += (_, _) =>
         {
@@ -204,61 +234,72 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             filter.Focus(FocusState.Programmatic);
         };
 
-        if (listed.Count > 1)
+        var toolbar = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 0, 0, 14) };
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        toolbar.Children.Add(filter);
+        Grid.SetColumn(clear, 1);
+        toolbar.Children.Add(clear);
+        Grid.SetColumn(sort, 2);
+        sort.VerticalAlignment = VerticalAlignment.Stretch;
+        toolbar.Children.Add(sort);
+        // List | Grid, remembered (app-settings.json), at the row's right end.
+        var view = OnyxSwitch.Of([("list", "List", "\uE8FD", "Show projects as a list"), ("grid", "Grid", "\uF0E2", "Show projects as a grid")],
+            grid ? "grid" : "list", key =>
+            {
+                ctx.Prefs.ProjectsView = key;
+                ctx.Prefs.Save();
+                // Redraws the list alone; the filter and sort are fields of this page.
+                redraw();
+            });
+        Grid.SetColumn(view, 3);
+        toolbar.Children.Add(view);
+        page.Children.Add(toolbar);
+        // One project needs no filter; opening the hidden ones can make it several.
+        void Bar()
         {
-            var toolbar = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 0, 0, 14) };
-            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            toolbar.Children.Add(filter);
-            Grid.SetColumn(clear, 1);
-            toolbar.Children.Add(clear);
-            Grid.SetColumn(sort, 2);
-            sort.VerticalAlignment = VerticalAlignment.Stretch;
-            toolbar.Children.Add(sort);
-            // List | Grid, remembered (app-settings.json), at the row's right end.
-            var view = OnyxSwitch.Of([("list", "List", "\uE8FD", "Show projects as a list"), ("grid", "Grid", "\uF0E2", "Show projects as a grid")],
-                grid ? "grid" : "list", key =>
-                {
-                    ctx.Prefs.ProjectsView = key;
-                    ctx.Prefs.Save();
-                    // A rebuild, which keeps the filter and sort (fields of this page).
-                    ctx.Redraw();
-                });
-            Grid.SetColumn(view, 3);
-            toolbar.Children.Add(view);
-            page.Children.Add(toolbar);
+            var several = (Open() ? report.Projects.Count : visible.Count) > 1;
+            toolbar.Visibility = several ? Visibility.Visible : Visibility.Collapsed;
+            _search = several ? filter : null;
         }
-        else _search = null;
-        Fill(rise: true);
+        Bar();
+        Fill(rise);
         page.Children.Add(cards);
+        page.Children.Add(none);
 
-        if (listed.Count == 0)
+        if (visible.Count == 0)
         {
             var note = Ui.Text(report.Projects.Count == 1 ? "Your only project is hidden." : $"All {Format.Count(report.Projects.Count)} projects are hidden.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
             note.Margin = new Thickness(0, 4, 0, 14);
             page.Children.Add(note);
         }
-        if (hiddenCount > 0)
+        if (tucked.Count > 0)
         {
             var more = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(0, 6, 0, 0) };
-            var toggle = Ui.Button(expanded ? "Show fewer projects" : "Show all projects");
-            toggle.Click += (_, _) =>
+            var toggle = new Disclosure(Ui.Button(""));
+            void Label() => toggle.Set(Open() ? "Show fewer projects" : "Show all projects", Open());
+            Label();
+            toggle.Button.Click += (_, _) =>
             {
                 _showAll = !_showAll;
-                Rebuild();
+                Label();
+                Bar();
+                FillHidden();
+                Tell();
+                if (Open()) Ui.Reveal(opened);
             };
-            more.Children.Add(toggle);
-            var count = Ui.Text($"{Format.Count(hiddenCount)} hidden", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
+            more.Children.Add(toggle.Button);
+            var count = Ui.Text($"{Format.Count(tucked.Count)} hidden", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
             count.VerticalAlignment = VerticalAlignment.Center;
             more.Children.Add(count);
             page.Children.Add(more);
+            page.Children.Add(opened);
         }
-        return Placeholder.Real(data.Report) is null ? Skeleton.Apply(page) : page;
+        return page;
     }
 
-    private void Rebuild() => ctx.Navigate(new Route(PageKind.Projects));
 
     /* --------------------------------------------------------------- Donut */
 

@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.11 - 2026-12-27
+
+- **Show all projects opens in place.** It used to redraw the whole page, which
+  went blank for a moment. Hidden projects now open right under the button, and
+  nothing else on the page moves. List and Grid switch without the flash too.
+
 ## 0.26.10 - 2026-12-27
 
 - **Hidden projects stay together at the bottom.** Show all projects used to

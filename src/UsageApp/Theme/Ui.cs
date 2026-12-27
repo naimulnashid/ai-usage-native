@@ -524,4 +524,26 @@ public static class Ui
         story.Children.Add(slide);
         story.Begin();
     }
+
+    /// <summary>
+    /// The entry of something a click opened in place: a short fade, down from
+    /// under the button. Unlike <see cref="Rise"/> it ends at the element's own
+    /// opacity and lets go, so a dimmed card stays dimmed.
+    /// </summary>
+    public static void Reveal(UIElement element)
+    {
+        if (!OnyxMotion.Enabled) return;
+        var duration = new Duration(TimeSpan.FromMilliseconds(200));
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var story = new Storyboard();
+        var fade = new DoubleAnimation { From = 0, To = element.Opacity, Duration = duration, EasingFunction = ease, FillBehavior = FillBehavior.Stop };
+        Storyboard.SetTarget(fade, element);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        story.Children.Add(fade);
+        var slide = new DoubleAnimation { From = -8, To = 0, Duration = duration, EasingFunction = ease, FillBehavior = FillBehavior.Stop };
+        Storyboard.SetTarget(slide, Transform(element));
+        Storyboard.SetTargetProperty(slide, "Y");
+        story.Children.Add(slide);
+        story.Begin();
+    }
 }
