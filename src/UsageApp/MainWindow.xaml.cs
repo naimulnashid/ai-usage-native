@@ -28,7 +28,8 @@ namespace UsageApp;
 /// </remarks>
 public sealed partial class MainWindow : Window
 {
-    private const double RailExpanded = 252, RailCollapsed = 70;
+    // Wider than Onyx's folded sidebar: the agents' marks are 24 where a glyph is 19.
+    private const double RailCollapsed = 70;
 
     private readonly AppState _state;
     private readonly LogoStore _logos;
@@ -37,6 +38,7 @@ public sealed partial class MainWindow : Window
     private readonly PageContext _ctx;
 
     private readonly Border _rail = new();
+    private OnyxSidebar _side = null!;
     private readonly TextBlock _railBrand = Ui.Text("AI Usage", TextStyle.Body, 600, spacing: -0.01, selectable: false);
     private readonly TextBlock _railGroup = Ui.NoSelect(Ui.Caps("Agent"));
     private readonly Dictionary<ProviderId, (Button Button, TextBlock Label)> _railItems = [];
@@ -212,15 +214,10 @@ public sealed partial class MainWindow : Window
         // its DESIRED width - so a page whose content asks for less than the
         // column (Projects: 1217 of 1384) slid ~80px right of the top bar.
         //
-        // While the rail animates, the frame keeps its width (see ApplyRail),
-        // so the page is laid out once when the rail settles rather than on
-        // every frame of its motion.
-        _frame = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        // OnyxSidebar sets that width, and holds it while the rail moves, so
+        // the page is laid out once when the rail settles rather than on every
+        // frame of its motion.
         _frame.Children.Add(column);
-        _scroller.SizeChanged += (_, e) =>
-        {
-            if (!_railMoving) _frame.Width = e.NewSize.Width;
-        };
         _scroller.Content = _frame;
         // Behind the scroller: what the light theme's card shadows fall on.
         var shadowReceiver = new Grid { Background = OnyxTheme.CanvasBrush };
@@ -362,6 +359,7 @@ public sealed partial class MainWindow : Window
 
     private Border BuildRail()
     {
+        _side = new OnyxSidebar(_rail, _scroller, _frame, _settings.RailCollapsed, RailCollapsed);
         var stack = new StackPanel { Spacing = 4 };
 
         var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Padding = new Thickness(4, 0, 4, 18) };
@@ -382,17 +380,17 @@ public sealed partial class MainWindow : Window
         {
             _settings.RailCollapsed = !_settings.RailCollapsed;
             _settings.Save();
-            ApplyRail(animate: true);
+            _side.Fold(_settings.RailCollapsed);
             UpdateBurgerLabel(burger);
         };
         UpdateBurgerLabel(burger);
         top.Children.Add(burger);
         _railBrand.VerticalAlignment = VerticalAlignment.Center;
-        top.Children.Add(_railBrand);
-        stack.Children.Add(top);
+        top.Children.Add(_side.Words(_railBrand));
 
-        _railGroup.Margin = new Thickness(10, 0, 10, 8);
-        stack.Children.Add(_railGroup);
+        // In one block with its margins inside, so nothing below jumps when the heading goes.
+        _railGroup.Margin = new Thickness(10, 4, 10, 8);
+        stack.Children.Add(new StackPanel { Children = { top, _side.Words(new Grid { Children = { _railGroup } }) } });
 
         // "All agents" first: the whole before its parts.
         foreach (var meta in Providers.All.Prepend(Providers.Combined))
@@ -408,14 +406,15 @@ public sealed partial class MainWindow : Window
             label.VerticalAlignment = VerticalAlignment.Center;
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             content.Children.Add(markBox);
-            content.Children.Add(label);
+            content.Children.Add(_side.Words(label));
             var item = new Button
             {
                 Content = content,
                 Height = 42,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(10, 0, 10, 0),
+                // The mark is centred in the folded rail as it stands; 8 leaves it all its width there.
+                Padding = new Thickness(10, 0, 8, 0),
                 CornerRadius = new CornerRadius(Ui.RadiusSmall),
                 BorderThickness = new Thickness(1),
             };
@@ -435,7 +434,6 @@ public sealed partial class MainWindow : Window
         _rail.BorderBrush = OnyxTheme.BorderBrush;
         _rail.BorderThickness = new Thickness(0, 1, 1, 0);
         _rail.Padding = new Thickness(12, 18, 12, 14);
-        ApplyRail(animate: false);
         return _rail;
     }
 
@@ -446,54 +444,7 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(burger, label);
     }
 
-    private Grid _frame = null!;
-    private bool _railMoving;
-
-    private void ApplyRail(bool animate)
-    {
-        var collapsed = _settings.RailCollapsed;
-        var target = collapsed ? RailCollapsed : RailExpanded;
-        var visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        _railBrand.Visibility = visibility;
-        _railGroup.Visibility = visibility;
-        foreach (var (button, label) in _railItems.Values)
-        {
-            label.Visibility = visibility;
-            button.HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-            button.Padding = collapsed ? new Thickness(0) : new Thickness(10, 0, 10, 0);
-        }
-        if (!animate || !OnyxMotion.Enabled || double.IsNaN(_rail.Width))
-        {
-            _rail.Width = target;
-            return;
-        }
-        var story = new Storyboard();
-        var anim = new DoubleAnimation
-        {
-            From = _rail.ActualWidth,
-            To = target,
-            Duration = new Duration(TimeSpan.FromMilliseconds(220)),
-            EasingFunction = new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 5 },
-            EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(anim, _rail);
-        Storyboard.SetTargetProperty(anim, "Width");
-        story.Children.Add(anim);
-        // The page's width is held while the rail moves, and re-laid out once
-        // when it stops. Re-laying it out per frame was cheap only while the
-        // page sat at its max width, where a rail change just shifts it; once
-        // the rail's width reaches the page - page zoom, or any narrower
-        // window - every frame rebuilt the charts, and 220ms of motion came
-        // out as four or five frames of 60-140ms each.
-        _railMoving = true;
-        story.Completed += (_, _) =>
-        {
-            _rail.Width = target;
-            _railMoving = false;
-            _frame.Width = _scroller.ActualWidth;
-        };
-        story.Begin();
-    }
+    private readonly Grid _frame = new() { HorizontalAlignment = HorizontalAlignment.Left };
 
     /* ------------------------------------------------------------ Top bar */
 
