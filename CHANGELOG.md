@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.13 - 2026-12-27
+
+- **The top bar is the one every app now shares.** Refresh has the two sync arrows,
+  which turn while it reads, the bar is a little lower, and in a narrow window
+  "Last refreshed" moves to a row of its own instead of being cut off.
+
 ## 0.26.12 - 2026-12-27
 
 - **The line above the footer shows in the light theme.** It was drawn in almost

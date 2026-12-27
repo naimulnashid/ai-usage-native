@@ -43,7 +43,7 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _heading = Ui.Text("", TextStyle.Body, 640, spacing: -0.015);
     private readonly Dictionary<PageKind, Button> _tabs = [];
     private readonly TextBlock _refreshMeta = Ui.Text("", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, numeric: true);
-    private readonly Button _refresh;
+    private readonly OnyxSyncButton _refresh;
     private readonly ScrollViewer _scroller = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly ContentControl _pageHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
 
@@ -59,8 +59,7 @@ public sealed partial class MainWindow : Window
         _settings = settings;
         _exit = exit;
         _ctx = new PageContext { State = state, Logos = logos, Colors = new ProjectColorStore(logos), Navigate = Navigate, Redraw = () => Rebuild(keepScroll: true), ScrollTo = ScrollTo, Window = this, Prefs = _settings };
-        _refresh = Ui.Button("", primary: true);
-        _refresh.Click += (_, _) => _ = _state.RefreshAsync(_state.Provider);
+        _refresh = new OnyxSyncButton("Refresh", "Refresh", () => _ = _state.RefreshAsync(_state.Provider));
 
         AgentTheme.Apply(ResolveLight(), state.Meta);
         OnyxTheme.PopupScale = () => Zoom.Level;
@@ -99,7 +98,6 @@ public sealed partial class MainWindow : Window
         if (light != OnyxTheme.IsLight) AgentTheme.Apply(light, _state.Meta);
         ApplyControlTheme();
         foreach (var (image, agent) in _railMarks) _ = AgentMark.Load(image, agent);
-        _themeShown?.Invoke();
         UpdateChrome();
         Rebuild(keepScroll: true);
     }
@@ -113,13 +111,7 @@ public sealed partial class MainWindow : Window
     {
         Root.RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark;
         MenuTheme.Apply(OnyxTheme.IsLight);
-        var bar = AppWindow.TitleBar;
-        bar.ButtonForegroundColor = OnyxTheme.TextDimBrush.Color;
-        bar.ButtonInactiveForegroundColor = OnyxTheme.TextFaintBrush.Color;
-        bar.ButtonHoverBackgroundColor = Ui.HoverOn(OnyxTheme.TopbarBrush.Color);
-        bar.ButtonHoverForegroundColor = OnyxTheme.TextBrush.Color;
-        bar.ButtonPressedBackgroundColor = OnyxTheme.BorderStrongBrush.Color;
-        bar.ButtonPressedForegroundColor = OnyxTheme.TextBrush.Color;
+        OnyxFrame.PaintCaption(AppWindow);
     }
 
     private void ConfigureWindow()
@@ -183,16 +175,12 @@ public sealed partial class MainWindow : Window
     {
         Root.Background = OnyxTheme.CanvasBrush;
         Root.RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark;
-        Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) });
+        Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(OnyxFrame.TitleBarHeight) });
         Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         // Title bar: draggable, the app's name, and room for the caption buttons.
-        var titleBar = new Grid { Background = OnyxTheme.TopbarBrush, Padding = new Thickness(16, 0, 150, 0) };
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         var icon = new Image { Width = 16, Height = 16 };
-        title.Children.Add(icon);
-        title.Children.Add(Ui.Text("AI Usage", TextStyle.Caption, 500, OnyxTheme.TextFaintBrush, selectable: false));
-        titleBar.Children.Add(title);
+        var titleBar = OnyxFrame.TitleBar("AI Usage", icon);
         Root.Children.Add(titleBar);
         SetTitleBar(titleBar);
         titleBar.Loaded += async (_, _) => icon.Source = await ImageLoader.LoadAsync(AgentMark.FileOf(ProviderId.Combined), 16, titleBar.XamlRoot?.RasterizationScale ?? 1);
@@ -366,26 +354,9 @@ public sealed partial class MainWindow : Window
         Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
     }
 
-    /// <summary>Onyx's footer: what leaves the machine on the left, the copyright on the right, nothing else.</summary>
-    private static Border Footer()
-    {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(Ui.Text("Local only · no telemetry, no outbound requests", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush));
-        var right = Ui.Text($"© {DateTime.Now.Year} Naimul Nashid. All rights reserved.", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(right);
-        return new Border
-        {
-            Margin = new Thickness(0, 54, 0, 0),
-            Padding = new Thickness(0, 22, 0, 0),
-            // The strong one: straight on the light page, the card border is 1.01:1, unseen.
-            BorderBrush = OnyxTheme.BorderStrongBrush,
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Child = grid,
-        };
-    }
+    private static Border Footer() => OnyxFrame.Footer(
+        "Local only · no telemetry, no outbound requests",
+        $"© {DateTime.Now.Year} Naimul Nashid. All rights reserved.");
 
     /* --------------------------------------------------------------- Rail */
 
@@ -532,65 +503,28 @@ public sealed partial class MainWindow : Window
     /// <summary>The project shown, beside the tabs ("› Recipe Box"), so it stays named while scrolled.</summary>
     private readonly StackPanel _crumb = new() { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
 
-    private Border BuildTopBar()
+    private OnyxTopBar BuildTopBar()
     {
-        var grid = new Grid { ColumnSpacing = 28, MaxWidth = OnyxMetrics.ContentMax - 2 * OnyxMetrics.GutterPage, HorizontalAlignment = HorizontalAlignment.Stretch };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        _heading.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Add(_heading);
-
-        var nav = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        var nav = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         foreach (var (kind, label) in new[] { (PageKind.Overview, "Overview"), (PageKind.Projects, "Projects") })
         {
-            var tab = new Button
-            {
-                Content = Ui.Text(label, TextStyle.Small, 500, OnyxTheme.TextDimBrush, selectable: false),
-                Padding = new Thickness(15, 8, 15, 8),
-                CornerRadius = new CornerRadius(Ui.RadiusSmall),
-                BorderThickness = new Thickness(1),
-            };
-            OnyxCursor.Hand(tab);
-            tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
-            tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
             var target = kind;
-            tab.Click += (_, _) => Navigate(new Route(target));
-            _tabs[kind] = tab;
-            nav.Children.Add(tab);
+            _tabs[kind] = OnyxTopBar.Tab(label, () => Navigate(new Route(target)));
+            nav.Children.Add(_tabs[kind]);
         }
         nav.Children.Add(_crumb);
-        Grid.SetColumn(nav, 1);
-        grid.Children.Add(nav);
+        _heading.VerticalAlignment = VerticalAlignment.Center;
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 28 };
+        left.Children.Add(_heading);
+        left.Children.Add(nav);
 
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, HorizontalAlignment = HorizontalAlignment.Right };
-        _refreshMeta.VerticalAlignment = VerticalAlignment.Center;
-        right.Children.Add(_refreshMeta);
-        // Right to left, as the rulebook orders a top bar (ui, "Top bar order"):
-        // settings, the theme toggle, a thin divider, the primary action.
-        right.Children.Add(_refresh);
-        right.Children.Add(new Border
+        return new OnyxTopBar(left, SettingsButton(), choice =>
         {
-            Width = 1,
-            Height = 26,
-            Background = OnyxTheme.BorderStrongBrush,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        right.Children.Add(ThemeButton());
-        right.Children.Add(SettingsButton());
-        Grid.SetColumn(right, 2);
-        grid.Children.Add(right);
-
-        var bar = new Border
-        {
-            Padding = new Thickness(OnyxMetrics.GutterPage, 20, OnyxMetrics.GutterPage, 20),
-            BorderBrush = OnyxTheme.BorderBrush,
-            BorderThickness = new Thickness(0, 1, 0, 1),
-            Background = OnyxTheme.TopbarBrush,
-            Child = grid,
-        };
-        return bar;
+            _settings.Theme = choice;
+            _settings.Save();
+            ApplyThemeChoice();
+            SettingsChanged?.Invoke();
+        }, _refresh, _refreshMeta);
     }
 
     private ZoomBox _zoomBox = null!;
@@ -641,47 +575,10 @@ public sealed partial class MainWindow : Window
         _zoomTimer.Start();
     }
 
-    /// <summary>
-    /// Dark or light in one click, no menu (rulebook: ui, "Top bar order",
-    /// 2026-12-17). From "Use Windows
-    /// setting" a click picks the opposite of what is shown and stops following
-    /// Windows; Settings turns that back on.
-    /// </summary>
-    private Button ThemeButton()
-    {
-        var icon = new FontIcon { FontSize = 16 };
-        var button = Ui.Button(icon, padding: new Thickness(11, 10, 11, 10));
-        void Show()
-        {
-            // The icon is the theme a click switches TO: a sun on dark, a moon on light.
-            icon.Glyph = OnyxTheme.IsLight ? "\uE708" : "\uE706";
-            var name = OnyxTheme.IsLight ? "Switch to dark theme" : "Switch to light theme";
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
-            ToolTipService.SetToolTip(button, name);
-        }
-        Show();
-        _themeShown = Show;
-        button.Click += (_, _) =>
-        {
-            _settings.Theme = OnyxTheme.IsLight ? "dark" : "light";
-            _settings.Save();
-            ApplyThemeChoice();
-            SettingsChanged?.Invoke();
-        };
-        return button;
-    }
-
-    /// <summary>Updates the theme button after any theme change, Settings' included.</summary>
-    private Action? _themeShown;
-
     /// <summary>The app's own options, which the original had no need for.</summary>
     private Button SettingsButton()
     {
-        var button = Ui.Button(new FontIcon { Glyph = "", FontSize = 16 }, padding: new Thickness(11, 10, 11, 10));
-        // Bordered like the theme button beside it (owner, 2026-12-18; the
-        // rulebook gives the theme toggle the only border).
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Settings");
-        ToolTipService.SetToolTip(button, "Settings");
+        var button = OnyxTopBar.IconButton("\uE713", "Settings");
         var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
 
         var login = new ToggleMenuFlyoutItem { Text = "Start at login", Icon = new FontIcon { Glyph = "\uE7F4" } };
@@ -1259,28 +1156,15 @@ public sealed partial class MainWindow : Window
         if (stale) Ui.SetTip(_refreshMeta, $"The last refresh failed: {data.Error}\nThe numbers are from the refresh before it. Refresh to try again.");
         else ToolTipService.SetToolTip(_refreshMeta, null);
 
-        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
-        if (data.Loading)
-        {
-            content.Children.Add(new ProgressRing { IsActive = true, Width = 14, Height = 14, Foreground = OnyxTheme.AccentBrightBrush });
-            content.Children.Add(Ui.Text("Refreshing", TextStyle.Small, 570, OnyxTheme.AccentBrightBrush, selectable: false));
-        }
-        else
-        {
-            content.Children.Add(new FontIcon { Glyph = "", FontSize = 14, Foreground = OnyxTheme.AccentBrightBrush });
-            content.Children.Add(Ui.Text("Refresh", TextStyle.Small, 570, OnyxTheme.AccentBrightBrush, selectable: false));
-        }
-        _refresh.Content = content;
-        _refresh.IsEnabled = !data.Loading;
+        if (data.Loading) _refresh.Busy("Refreshing");
+        else _refresh.Idle();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_refresh, $"Re-read all {meta.Label} transcripts from disk and recompute");
 
         foreach (var (kind, tab) in _tabs)
         {
             var projectScoped = _route.Kind == PageKind.Project || (_route.Kind == PageKind.Activity && _route.ProjectId is not null);
             var active = kind == _route.Kind || (kind == PageKind.Projects && projectScoped) || (kind == PageKind.Overview && _route.Kind == PageKind.Activity && _route.ProjectId is null);
-            tab.Background = active ? OnyxTheme.AccentDimBrush : OnyxTheme.TransparentBrush;
-            tab.BorderBrush = active ? OnyxTheme.AccentGlowBrush : OnyxTheme.TransparentBrush;
-            if (tab.Content is TextBlock text) text.Foreground = active ? OnyxTheme.AccentBrush : OnyxTheme.TextDimBrush;
+            OnyxTopBar.Mark(tab, active);
         }
         UpdateCrumb();
         foreach (var (id, (button, label)) in _railItems)
