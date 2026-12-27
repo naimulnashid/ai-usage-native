@@ -457,6 +457,7 @@ data folder runs beside the one in your tray.
 |---|---|
 | `scripts\Install.ps1` | Builds a Release copy and installs it for this user (see [above](#build-and-install-from-source)) |
 | `scripts\Package-Release.ps1` | Builds the release's setup.exe and zip into `artifacts\`. Needs [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install --id JRSoftware.InnoSetup -e --scope user` |
+| `scripts\Test-InstallSwap.ps1`, `scripts\Test-Setup.ps1` | Make an update fail partway, from source and through the setup, and check that the old version is still there. The second needs Inno Setup 6 |
 | `scripts\Capture-Views.ps1` | Screenshots any page, at any scroll offset or top to bottom, on the demo data |
 | `scripts\Capture-Readme.ps1` | Regenerates the screenshots above, in both themes |
 | `npm ci` then `npm run build`, in `site\` | Builds the project site into `site\dist\` (Node.js 22.12+; see [site/README.md](site/README.md)) |

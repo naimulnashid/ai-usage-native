@@ -8,7 +8,8 @@
   App SDK runtime) into %LOCALAPPDATA%\Programs\AI Usage, and adds
   "AI Usage" to the Start menu. Re-running updates the installed copy: a
   running copy is closed first, by the path it runs from - never by name, so
-  a copy running from somewhere else is left alone.
+  a copy running from somewhere else is left alone. If the update fails, the
+  version installed before stays, and is started again if it was running.
 
   It also registers the app under Settings -> Apps -> Installed apps (and
   Control Panel's Programs and Features), per user, with Uninstall.ps1 copied
@@ -31,6 +32,7 @@ param(
   [switch]$RemoveData
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'InstallSwap.ps1')
 
 $root = Split-Path $PSScriptRoot -Parent
 $target = Join-Path $env:LOCALAPPDATA 'Programs\AI Usage'
@@ -38,6 +40,7 @@ $exe = Join-Path $target 'AIUsage.exe'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'AI Usage.lnk'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
+# Says 'app' for each copy it closed.
 function Stop-Installed {
   Get-Process AIUsage -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and ($_.Path -ieq $exe) } |
@@ -45,6 +48,7 @@ function Stop-Installed {
       Write-Host "Closing the running copy (PID $($_.Id))"
       Stop-Process -Id $_.Id -Force
       $_.WaitForExit(5000) | Out-Null
+      'app'
     }
 }
 
@@ -64,10 +68,13 @@ if (-not (Test-Path (Join-Path $staging 'AIUsage.pri'))) {
   throw 'The published build has no AIUsage.pri, so it would crash at startup. Check EnableMsixTooling in UsageApp.csproj.'
 }
 
-Stop-Installed
-if (Test-Path $target) { Remove-Item $target -Recurse -Force }
-New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item (Join-Path $staging '*') $target -Recurse -Force
+Install-Folder -Folder $target -Fill {
+  param($into)
+  Copy-Item (Join-Path $staging '*') $into -Recurse -Force
+  Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') (Join-Path $into 'Uninstall.ps1') -Force
+} -Stop { Stop-Installed } -Restart {
+  Start-Process -FilePath $exe -ArgumentList '--tray' -WorkingDirectory $target
+}
 
 $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut($shortcut)
@@ -76,8 +83,6 @@ $link.WorkingDirectory = $target
 $link.IconLocation = "$exe,0"
 $link.Description = 'Claude Code and Codex usage, cost and runtime'
 $link.Save()
-
-Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') (Join-Path $target 'Uninstall.ps1') -Force
 
 $bytes = (Get-ChildItem $target -Recurse | Measure-Object Length -Sum).Sum
 $size = $bytes / 1MB

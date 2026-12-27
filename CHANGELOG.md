@@ -3,6 +3,14 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.9 - 2026-12-27
+
+- **An update that fails leaves the version you had**, and starts it again if it
+  was running. The
+  installer used to remove it before copying the new one, so a full disk or a
+  file in use could leave no app at all. The same goes for a setup that
+  is cancelled partway.
+
 ## 0.26.8 - 2026-12-27
 
 - **Opening the window right after closing it always works.** Sometimes nothing

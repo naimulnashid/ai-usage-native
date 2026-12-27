@@ -146,7 +146,8 @@ try {
   # Left by the release's setup.exe, if it installed here before Install.ps1 did.
   $setupKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AIUsage_is1'
   if (Test-Path $setupKey) { Remove-Item $setupKey -Recurse -Force }
-  if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+  # .new and .old are what an update that was cut off leaves beside it.
+  foreach ($folder in $target, "$target.new", "$target.old") { if (Test-Path $folder) { Remove-Item $folder -Recurse -Force } }
   $data = Get-DataFolder
   if ($RemoveData) { Write-Host (Remove-AppData $data) }
   Write-Host 'AI Usage is uninstalled.' -ForegroundColor Green
