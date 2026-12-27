@@ -3,6 +3,11 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.12 - 2026-12-27
+
+- **The line above the footer shows in the light theme.** It was drawn in almost
+  the same grey as the page.
+
 ## 0.26.11 - 2026-12-27
 
 - **Show all projects opens in place.** It used to redraw the whole page, which
