@@ -3,6 +3,11 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.8 - 2026-12-27
+
+- **Opening the window right after closing it always works.** Sometimes nothing
+  opened, and a hidden copy of the app stayed running until it was ended by hand.
+
 ## 0.26.7 - 2026-12-26
 
 - **Drop-downs open under their button, and nothing moves.** Opening a range or sort list used

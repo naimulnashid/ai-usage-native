@@ -4,6 +4,7 @@ using UsageApp.Imaging;
 using UsageApp.State;
 using UsageCore;
 using UsageCore.Model;
+using UsageCore.View;
 
 namespace UsageApp;
 
@@ -14,9 +15,7 @@ namespace UsageApp;
 /// </summary>
 public partial class App : Application
 {
-    private static App? _instance;
-    private static DispatcherQueue? _ui;
-
+    private readonly SingleInstance _single;
     private MainWindow? _window;
     private AppState? _state;
     private LogoStore? _logos;
@@ -25,52 +24,51 @@ public partial class App : Application
     private readonly Dictionary<ProviderId, string> _sentLines = [];
     private bool _linked;
 
-    public App()
+    public App(SingleInstance single)
     {
+        _single = single;
         InitializeComponent();
-        _instance = this;
     }
 
     /// <summary>
-    /// A second <c>--dashboard</c> launch was redirected here: one of the
+    /// A second <c>--dashboard</c> launch was handed over: one of the
     /// tray's requests (<see cref="Program.Requests"/>), or else someone
     /// asking for the window.
     /// </summary>
-    internal static void OnRedirected(string? arguments) => _ui?.TryEnqueue(() =>
+    private void Requested(string arguments)
     {
-        if (_instance is not { _window: { } window, _state: { } state } app) return;
-        var args = (arguments ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var args = arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         bool Asked(string flag) => args.Contains(flag, StringComparer.OrdinalIgnoreCase);
 
-        if (Asked("--exit")) app.Quit();
+        if (Asked("--exit")) Quit();
         else if (Asked("--refresh"))
         {
-            foreach (var meta in Providers.All) _ = state.RefreshAsync(meta.Id);
+            foreach (var meta in Providers.All) _ = _state!.RefreshAsync(meta.Id);
         }
         // The one setting the tray's menu changes; the rest are this window's own.
-        else if (Asked("--reload-settings")) app._settings.AutoRefresh = UiSettings.Load().AutoRefresh;
+        else if (Asked("--reload-settings")) _settings.AutoRefresh = UiSettings.Load().AutoRefresh;
         else
         {
             // A tray started after this window does not know it yet.
-            app.Link();
-            window.ShowAndActivate();
+            Link();
+            _window!.ShowAndActivate();
         }
-    });
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _ui = DispatcherQueue.GetForCurrentThread();
+        var ui = DispatcherQueue.GetForCurrentThread();
         ImageLoader.WarmUp();
         _settings = UiSettings.Load();
-        _state = new AppState(_ui, ProviderId.Combined);
-        _logos = new LogoStore(_ui);
+        _state = new AppState(ui, ProviderId.Combined);
+        _logos = new LogoStore(ui);
         _window = new MainWindow(_state, _logos, _settings, QuitAll);
         _window.SettingsChanged += () => TrayLink.Send("settings");
         // The window is the process: closing it gives WinUI's memory back.
         // Whether the tray icon stays is the tray's business ("Keep running
         // in the tray when closed").
         _window.Closed += (_, _) => Quit();
-        _watcher = new TranscriptWatcher(_state.RefreshAsync, _ui, () => _settings.AutoRefresh);
+        _watcher = new TranscriptWatcher(_state.RefreshAsync, ui, () => _settings.AutoRefresh);
 
         _state.Changed += SendLine;
         Link();
@@ -79,6 +77,8 @@ public partial class App : Application
         // Every agent loads up front, one after the other: the tray shows them
         // all, whichever one is on screen.
         _ = LoadAll();
+        // Last: a launch handed over needs the window to show.
+        _single.Serve(action => ui.TryEnqueue(() => action()), Requested, action => ui.TryEnqueue(DispatcherQueuePriority.Low, () => action()));
     }
 
     private async Task LoadAll()
