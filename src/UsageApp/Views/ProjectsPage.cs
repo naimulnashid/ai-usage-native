@@ -158,18 +158,26 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
             // facts, the grid's smaller.
             // Four a row, as the score cards are (owner, 2026-12-18), stepping
             // down only where four would not fit.
-            Panel host = grid ? new FitGrid(width => width > 900 ? 4 : width > 450 ? 2 : 1) { Gap = 14 } : new StackPanel();
-            if (grid) host.Margin = new Thickness(0, 0, 0, 14);
+            Panel Host() => grid
+                ? new FitGrid(width => width > 900 ? 4 : width > 450 ? 2 : 1) { Gap = 14, Margin = new Thickness(0, 0, 0, 14) }
+                : new StackPanel();
+            // Hidden projects come after all the others whatever the sort
+            // (rulebook: ui, "Hide, do not delete"), in a panel of their own so
+            // the grid starts them on a new row. OrderBy is stable: each group
+            // keeps the chosen order.
+            ordered = [.. ordered.OrderBy(p => hidden.Contains(p.Id))];
+            var groups = new StackPanel();
             for (var i = 0; i < ordered.Count; i++)
             {
                 var p = ordered[i];
+                if (i == 0 || hidden.Contains(p.Id) != hidden.Contains(ordered[i - 1].Id)) groups.Children.Add(Host());
                 var card = grid
                     ? GridCard(meta, p, total, hidden.Contains(p.Id), colors[p.Id], report.Projects, own)
                     : ProjectCard(meta, p, total, hidden.Contains(p.Id), colors[p.Id], report.Projects, own);
                 if (rise) Ui.Rise(card, Math.Min(i * (grid ? 22 : 40), 360));
-                host.Children.Add(card);
+                ((Panel)groups.Children[^1]).Children.Add(card);
             }
-            cards.Child = host;
+            cards.Child = groups;
             if (ordered.Count == 0 && listed.Count > 0)
             {
                 var none = Ui.Text($"No project matches “{query}”.{(hiddenCount > 0 && !expanded ? " Hidden projects are not searched." : "")}", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);

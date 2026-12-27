@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.10 - 2026-12-27
+
+- **Hidden projects stay together at the bottom.** Show all projects used to
+  mix them in with the rest by spend. They now come after every other project,
+  in the list and the grid, whatever the sort.
+
 ## 0.26.9 - 2026-12-27
 
 - **An update that fails leaves the version you had**, and starts it again if it
