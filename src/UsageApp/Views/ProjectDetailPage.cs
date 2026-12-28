@@ -96,12 +96,10 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
         var headline = new StackPanel();
         headline.Children.Add(head);
         headline.Children.Add(Parts.HeadlineGrid(meta, combined.CostUsd,
-            project.Agents is { } agents
-                ? [Parts.HeadlineMeta($"{share:0.0}% of all spend · {Format.Usd(avgPerDay)} avg / active day"), Parts.AgentSplit(agents)]
-                : [Parts.HeadlineMeta($"{share:0.0}% of all spend · {Format.Usd(avgPerDay)} avg / active day")],
+            [Parts.HeadlineMeta($"{share:0.0}% of all spend · {Format.Usd(avgPerDay)} avg / active day")],
             (Format.Tokens(combined.TotalTokens), $"{Format.Count(combined.Messages)} {meta.MessageNoun} · {Format.Count(project.Sessions.Count)} sessions"),
             (Format.Duration(combined.RuntimeSeconds), $"across {Format.Count(activeDays)} active days"),
-            combined));
+            combined, project.Agents is { } agents ? Parts.AgentSplit(agents) : null));
         var headlineCard = Ui.Card(headline, new Thickness(44, 40, 44, 40));
         headlineCard.Margin = new Thickness(0, 16, 0, 22);
         Ui.Rise(headlineCard);

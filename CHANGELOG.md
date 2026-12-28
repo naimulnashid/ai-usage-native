@@ -3,6 +3,13 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.16 - 2026-12-28
+
+- **No figure is cut off in a narrower window.** On All agents, the top card lost the
+  last agent's amount when the sidebar was open. Its large totals, the shares beside
+  the project rings, the facts on each project card and some card titles were cut too.
+  They now move to a line of their own when there is no room beside them.
+
 ## 0.26.15 - 2026-12-28
 
 - **The page goes straight to its new width when the sidebar opens or closes.** It was

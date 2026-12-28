@@ -60,12 +60,11 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
             }
             extras.Add(line);
         }
-        if (report.Agents is { } agents) extras.Add(Parts.AgentSplit(agents));
         var headline = Ui.Card(
             Parts.HeadlineGrid(meta, global.Combined.CostUsd, extras,
                 (Format.Tokens(global.Combined.TotalTokens), $"{Format.Count(global.Combined.Messages)} {meta.MessageNoun}"),
                 (Format.Duration(global.Combined.RuntimeSeconds), $"{Format.Usd(avgPerDay)} avg / active day"),
-                global.Combined),
+                global.Combined, report.Agents is { } agents ? Parts.AgentSplit(agents) : null),
             new Thickness(44, 40, 44, 40));
         headline.Margin = new Thickness(0, 0, 0, 22);
         Ui.Rise(headline);

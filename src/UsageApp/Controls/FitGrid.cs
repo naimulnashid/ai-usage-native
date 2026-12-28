@@ -19,6 +19,11 @@ public sealed class FitGrid : Panel
 
     public double Gap { get; init; } = 16;
 
+    /// <summary>Between rows, where it is not the gap between columns: cards that carry a bottom margin of their own.</summary>
+    public double? RowGap { get; init; }
+
+    private double Between => RowGap ?? Gap;
+
     public FitGrid(Func<double, int> columnsFor) => _columnsFor = columnsFor;
 
     /// <summary>auto-fit, minmax(<paramref name="min"/>, 1fr).</summary>
@@ -41,7 +46,7 @@ public sealed class FitGrid : Panel
                 Children[i].Measure(new Size(cellWidth, double.PositiveInfinity));
                 rowHeight = Math.Max(rowHeight, Children[i].DesiredSize.Height);
             }
-            height += rowHeight + (start > 0 ? Gap : 0);
+            height += rowHeight + (start > 0 ? Between : 0);
         }
         return new Size(width, height);
     }
@@ -63,7 +68,7 @@ public sealed class FitGrid : Panel
                 var column = i - start;
                 Children[i].Arrange(new Rect(column * (cellWidth + Gap), y, cellWidth, rowHeight));
             }
-            y += rowHeight + Gap;
+            y += rowHeight + Between;
         }
         return final;
     }

@@ -26,12 +26,15 @@ public static class Parts
     /* ------------------------------------------------------------ Headline */
 
     /// <summary>The headline card's three columns: the money figure, total tokens, total runtime.</summary>
-    public static Grid HeadlineGrid(ProviderMeta meta, double cost, IReadOnlyList<UIElement> costExtras, (string Value, string Sub) tokens, (string Value, string Sub) runtime, UsageCell combined)
+    /// <param name="split">Below all three and as wide as the card: the first column alone cut the last agent's figure off.</param>
+    public static Grid HeadlineGrid(ProviderMeta meta, double cost, IReadOnlyList<UIElement> costExtras, (string Value, string Sub) tokens, (string Value, string Sub) runtime, UsageCell combined, FrameworkElement? split = null)
     {
         var grid = new Grid { ColumnSpacing = 44 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        for (var i = 0; i < 3; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var first = new StackPanel();
         var label = Ui.Caps(meta.CostLabel);
@@ -53,29 +56,59 @@ public static class Parts
         var runtimeCol = SideColumn("Total runtime", RuntimeTip, CountUp.Apply(SideValue(), combined.RuntimeSeconds, Format.Duration), runtime.Sub);
         Grid.SetColumn(runtimeCol, 2);
         grid.Children.Add(runtimeCol);
+        if (split is not null)
+        {
+            Grid.SetRow(split, 2);
+            Grid.SetColumnSpan(split, 3);
+            grid.Children.Add(split);
+        }
 
-        // The figure is the hero style, and shrinks to its own column when its
-        // length would not fit there, never grows past it (Onyx: ui, "Font
-        // sizes are fixed"). The column, not the grid minus a reserve: the
-        // three columns are fixed star shares (1.35 : 1 : 1), so the first is a
-        // known part of the grid; the reserve form ellipsised the total on a
-        // narrow window ("$86....").
+        // Each figure keeps its style's size and shrinks to its own column when it
+        // would not fit there, never grows past it (Onyx: ui, "Font sizes are
+        // fixed"). Its FINAL text is measured: the counting-up one starts at "0",
+        // and a guess per character ellipsised "214.76M".
+        var costWidth = WidthPerPixel(value, costText);
+        var sides = new[] { (Column: tokensCol, Width: WidthPerPixel(tokensCol.Children[1], tokens.Value)), (Column: runtimeCol, Width: WidthPerPixel(runtimeCol.Children[1], runtime.Value)) };
         grid.SizeChanged += (_, e) =>
         {
-            var columns = e.NewSize.Width - 2 * 44;
-            var fit = columns * 1.35 / 3.35 / (costText.Length * 0.58);
-            value.FontSize = Math.Max(OnyxText.Size(TextStyle.H1), Math.Min(OnyxText.Size(TextStyle.Hero), fit));
+            if (e.NewSize.Width == e.PreviousSize.Width) return;
+            // Too narrow for three: the money takes the row, the other two share the next.
+            var stacked = e.NewSize.Width < HeadlineThree;
+            grid.ColumnSpacing = stacked ? 22 : 44;
+            grid.ColumnDefinitions[0].Width = new GridLength(stacked ? 1 : 1.35, GridUnitType.Star);
+            grid.ColumnDefinitions[2].Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            Grid.SetColumnSpan(first, stacked ? 3 : 1);
+            Grid.SetRow(tokensCol, stacked ? 1 : 0);
+            Grid.SetRow(runtimeCol, stacked ? 1 : 0);
+            Grid.SetColumn(tokensCol, stacked ? 0 : 1);
+            Grid.SetColumn(runtimeCol, stacked ? 1 : 2);
+            tokensCol.Margin = runtimeCol.Margin = new Thickness(0, stacked ? 24 : 0, 0, 0);
+
+            var columns = e.NewSize.Width - 2 * grid.ColumnSpacing;
+            Fit(value, costWidth, stacked ? e.NewSize.Width : columns * 1.35 / 3.35, TextStyle.Hero, TextStyle.H1);
             value.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             value.LineHeight = value.FontSize * 1.02;
-            foreach (var column in new[] { tokensCol, runtimeCol })
-            {
-                if (column.Children[1] is not TextBlock side) continue;
-                var sideFit = columns / 3.35 / (Math.Max(side.Text.Length, 6) * 0.58);
-                side.FontSize = Math.Max(OnyxText.Size(TextStyle.H2), Math.Min(OnyxText.Size(TextStyle.Stat), sideFit));
-            }
+            foreach (var side in sides) Fit((TextBlock)side.Column.Children[1], side.Width, stacked ? columns / 2 : columns / 3.35, TextStyle.Stat, TextStyle.H2);
         };
         return grid;
     }
+
+    /// <summary>The narrowest card that holds the three columns with their labels whole.</summary>
+    private const double HeadlineThree = 610;
+
+    /// <summary>How wide a text is for each pixel of font size, in a block's own weight and spacing.</summary>
+    private static double WidthPerPixel(UIElement like, string text)
+    {
+        var block = (TextBlock)like;
+        var probe = new TextBlock { Text = text, FontFamily = block.FontFamily, FontWeight = block.FontWeight, FontSize = 100, CharacterSpacing = block.CharacterSpacing };
+        Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(probe, FontNumeralAlignment.Tabular);
+        probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        return probe.DesiredSize.Width / 100;
+    }
+
+    /// <summary>The style's size, or what fits the room with a hair to spare, down to a floor.</summary>
+    private static void Fit(TextBlock block, double widthPerPixel, double room, TextStyle style, TextStyle floor) =>
+        block.FontSize = Math.Max(OnyxText.Size(floor), Math.Min(OnyxText.Size(style), room * 0.98 / Math.Max(0.01, widthPerPixel)));
 
     private static TextBlock SideValue() => Ui.Text("", TextStyle.Stat, 620, OnyxTheme.TextBrush, -0.02, numeric: true);
 
@@ -113,10 +146,10 @@ public static class Parts
     /// Under a combined total: each agent's mark, spend and share, so a sum of
     /// unlike figures never stands alone. Largest first.
     /// </summary>
-    public static UIElement AgentSplit(IReadOnlyList<AgentShare> shares)
+    public static FrameworkElement AgentSplit(IReadOnlyList<AgentShare> shares)
     {
         var total = shares.Sum(a => a.Combined.CostUsd);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22, Margin = new Thickness(0, 14, 0, 0) };
+        var row = new CenteredWrapPanel { Centered = false, HorizontalSpacing = 22, Margin = new Thickness(0, 14, 0, 0) };
         foreach (var share in shares.Where(a => a.Combined.CostUsd > 0 || a.Combined.TotalTokens > 0).OrderByDescending(a => a.Combined.CostUsd))
         {
             var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -420,7 +453,7 @@ public static class Parts
     /// its own range menu: 30 days on the overview, every day on a project page.
     /// </summary>
     /// <param name="earliest">The first day the history covers: a day before it is not recorded, not idle.</param>
-    public static Grid RhythmPanels(IReadOnlyList<DailyEntry> daily, string today, string? earliest, WeekStart weekStart, DayRange initial)
+    public static FrameworkElement RhythmPanels(IReadOnlyList<DailyEntry> daily, string today, string? earliest, WeekStart weekStart, DayRange initial)
     {
         var first = (int)HeatmapFigure.FirstDay(weekStart);
         static string Hours(double h) => Format.Duration(h * 3600);
@@ -434,13 +467,10 @@ public static class Parts
         }
 
         // The column gap is the gap between stacked panels, so the pair sits in the page's rhythm.
-        var row = new Grid { ColumnSpacing = 22 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // One above the other where half the width would leave no room for a title.
+        var row = new FitGrid(width => width > 700 ? 2 : 1) { Gap = 22, RowGap = 0 };
         row.Children.Add(Panel("By day of week", range => WeekdayChart.Create(DayRanges.RuntimeHours(daily, range, today, earliest), Hours, Tick, first)));
-        var byTime = Panel("By time of day", range => TimeOfDayChart.Create(DayRanges.RuntimeHourDays(daily, range, today, earliest), Hours, Tick));
-        Grid.SetColumn(byTime, 1);
-        row.Children.Add(byTime);
+        row.Children.Add(Panel("By time of day", range => TimeOfDayChart.Create(DayRanges.RuntimeHourDays(daily, range, today, earliest), Hours, Tick)));
         return row;
     }
 

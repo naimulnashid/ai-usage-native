@@ -227,6 +227,30 @@ public static class Ui
             Grid.SetColumn(r, 1);
             r.VerticalAlignment = VerticalAlignment.Top;
             head.Children.Add(r);
+            head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var (margin, side) = (r.Margin, r.HorizontalAlignment);
+            double titleWidth = 0, controlWidth = 0;
+            var under = false;
+            head.SizeChanged += (_, e) =>
+            {
+                if (e.NewSize.Width == e.PreviousSize.Width) return;
+                if (titleWidth == 0)
+                {
+                    var probe = Text(title, TextStyle.H2, 620, spacing: -0.015);
+                    probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                    titleWidth = probe.DesiredSize.Width;
+                }
+                // Beside the title it has all the width it asks for; under it, no more than the card's.
+                if (!under) controlWidth = r.DesiredSize.Width;
+                under = titleWidth + head.ColumnSpacing + controlWidth > e.NewSize.Width;
+                Grid.SetColumnSpan(titles, under ? 2 : 1);
+                Grid.SetRow(r, under ? 1 : 0);
+                Grid.SetColumn(r, under ? 0 : 1);
+                Grid.SetColumnSpan(r, under ? 2 : 1);
+                r.HorizontalAlignment = under ? HorizontalAlignment.Left : side;
+                r.Margin = under ? new Thickness(margin.Left, margin.Top + 14, margin.Right, margin.Bottom) : margin;
+            };
         }
 
         var stack = new StackPanel();

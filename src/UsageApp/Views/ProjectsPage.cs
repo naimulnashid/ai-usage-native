@@ -96,11 +96,9 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         var tokenPanel = Ui.Panel("Share of tokens", null, null,
             ShareChart(report.Projects, p => p.Combined.TotalTokens, report.Global.Combined.TotalTokens, Format.Tokens, hidden, colors, maxSlices, rings));
         // The column gap is the gap between stacked panels, as in By day of week / By time of day.
-        var donuts = new Grid { ColumnSpacing = 22 };
-        donuts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        donuts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // One above the other where half the width would cut the shares off.
+        var donuts = new FitGrid(width => width > 700 ? 2 : 1) { Gap = 22, RowGap = 0 };
         donuts.Children.Add(spendPanel);
-        Grid.SetColumn(tokenPanel, 1);
         donuts.Children.Add(tokenPanel);
         if (rise) Ui.Rise(donuts);
         page.Children.Add(donuts);
@@ -519,13 +517,13 @@ public sealed class ProjectsPage(PageContext ctx) : IPage
         var stats = new Grid();
         stats.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         stats.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22 };
+        var left = new CenteredWrapPanel { Centered = false, HorizontalSpacing = 22, VerticalSpacing = 4 };
         left.Children.Add(Ui.Text($"{Format.Tokens(project.Combined.TotalTokens)} tokens", TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true));
         left.Children.Add(Ui.Text(Format.Duration(project.Combined.RuntimeSeconds), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true));
         left.Children.Add(Ui.Text(Plural(project.Sessions.Count, "session"), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true));
         left.Children.Add(Ui.Text(Plural(project.Daily.Count(d => Dates.IsDayKey(d.Date)), "active day"), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true));
         stats.Children.Add(left);
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Top };
         // A link's label, not content: no text selection, so the card's hand shows over it.
         right.Children.Add(Ui.Text("View breakdown →", TextStyle.Small, 550, OnyxTheme.AccentBrush, selectable: false));
         right.Children.Add(_menu.Create(meta, project, isHidden, color, all, own));

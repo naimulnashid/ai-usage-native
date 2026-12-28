@@ -5,13 +5,16 @@ using Windows.Foundation;
 namespace UsageApp.Controls;
 
 /// <summary>
-/// Lays its children out in rows that wrap, each row centred - a chip legend.
+/// Lays its children out in rows that wrap, each row centred - a chip legend -
+/// or, with <see cref="Centered"/> off, starting at the left.
 /// WinUI has no WrapPanel of its own.
 /// </summary>
 public sealed class CenteredWrapPanel : Panel
 {
     public double HorizontalSpacing { get; set; } = 10;
     public double VerticalSpacing { get; set; } = 8;
+
+    public bool Centered { get; set; } = true;
 
     private List<(int From, int To, double Width, double Height)> Rows(double available)
     {
@@ -51,7 +54,7 @@ public sealed class CenteredWrapPanel : Panel
         var y = 0.0;
         foreach (var (from, to, width, height) in Rows(finalSize.Width))
         {
-            var x = Math.Max(0, (finalSize.Width - width) / 2);
+            var x = Centered ? Math.Max(0, (finalSize.Width - width) / 2) : 0;
             for (var i = from; i < to; i++)
             {
                 var size = Children[i].DesiredSize;
