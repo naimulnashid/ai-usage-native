@@ -1,5 +1,8 @@
+using System.Numerics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using UsageApp.Theme;
 
@@ -12,9 +15,11 @@ namespace UsageApp.Controls;
 /// <remarks>
 /// <para>Three things make it smooth, and an app that leaves one out feels
 /// jarring:</para>
-/// <para><b>The page is laid out once.</b> Its frame keeps its width while the
-/// bar moves, and takes the new one when it stops. Laid out on every frame, the
-/// charts turned 220 ms of motion into four or five frames.</para>
+/// <para><b>The page is laid out once, before the bar moves</b>, at the width it
+/// will end with. It is then drawn stretched to the room there is, so both its
+/// edges go straight from where they were to where they stop. Laid out on every
+/// frame, the charts turned 220 ms of motion into four or five frames; laid out
+/// at the end, the bar pushed the page off the window's edge and it came back.</para>
 /// <para><b>The icons stay where they are.</b> A row is left-aligned with the
 /// same padding in both states, so that its icon is already centred in the
 /// folded bar. Nothing is re-aligned and no row is built again.</para>
@@ -30,29 +35,37 @@ public sealed class OnyxSidebar
 
     private readonly FrameworkElement _bar;
     private readonly ScrollViewer _scroller;
-    private readonly FrameworkElement _frame;
-    private readonly double _foldedWidth;
+    private readonly Panel _frame;
     private readonly List<FrameworkElement> _words = [];
     private readonly List<FrameworkElement> _marks = [];
     private Storyboard? _story;
+    // Where the page's cards start and how wide they are, at each end of the move. Inside the gutters,
+    // which would stretch too and nudge the cards' far edge.
+    private (double Bar, double Left, double Width) _from, _to;
+    // How it is drawn now, against how it is laid out.
+    private double _shift, _scale = 1;
 
     /// <param name="bar">The sidebar, in an Auto column.</param>
     /// <param name="scroller">The page's scroller, beside it.</param>
-    /// <param name="frame">The scroller's content, aligned left. Its width is set here and nowhere else.</param>
-    /// <param name="foldedWidth">Only for a bar whose icons are larger than the token allows for.</param>
-    public OnyxSidebar(FrameworkElement bar, ScrollViewer scroller, FrameworkElement frame, bool folded, double foldedWidth = OnyxMetrics.SideWCollapsed)
+    /// <param name="frame">The scroller's content, aligned left, holding the page's column and nothing else. Its width, and the transform of the column's visual, are set here and nowhere else.</param>
+    public OnyxSidebar(FrameworkElement bar, ScrollViewer scroller, Panel frame, bool folded)
     {
-        (_bar, _scroller, _frame, _foldedWidth, Folded) = (bar, scroller, frame, foldedWidth, folded);
+        (_bar, _scroller, _frame, Folded) = (bar, scroller, frame, folded);
         bar.Width = Target;
         scroller.SizeChanged += (_, e) =>
         {
             if (_story is null) frame.Width = e.NewSize.Width;
         };
+        // Raised after the layout and before the frame is drawn, so the page never trails the bar.
+        bar.SizeChanged += (_, _) =>
+        {
+            if (_story is not null) Stretch();
+        };
     }
 
     public bool Folded { get; private set; }
 
-    private double Target => Folded ? _foldedWidth : OnyxMetrics.SideW;
+    private double Target => Folded ? OnyxMetrics.SideWCollapsed : OnyxMetrics.SideW;
 
     /// <summary>Something shown only while the bar is open: a row's name, a heading.</summary>
     public T Words<T>(T element) where T : FrameworkElement
@@ -97,6 +110,7 @@ public sealed class OnyxSidebar
 
         var story = new Storyboard();
         _bar.Width = width;
+        LayOutPage(width);
         Add(story, _bar, "Width", width, Target, Slow, dependent: true);
         foreach (var words in _words)
         {
@@ -111,6 +125,7 @@ public sealed class OnyxSidebar
         foreach (var mark in _marks) Rest(mark, false);
 
         _story = story;
+        Stretch();
         story.Completed += (_, _) =>
         {
             // Turned round, or built again, since.
@@ -119,18 +134,67 @@ public sealed class OnyxSidebar
             _story = null;
             Settle();
         };
-        story.Begin();
+        // The charts draw themselves again after the layout. Begun before they have, the move is over
+        // by the first frame anyone sees.
+        var frames = 0;
+        void Begin(object? sender, object e)
+        {
+            if (_story == story && ++frames < 3) return;
+            CompositionTarget.Rendering -= Begin;
+            if (_story == story) story.Begin();
+        }
+        CompositionTarget.Rendering += Begin;
     }
 
     /// <summary>Everything as it is between two moves, and the page laid out for it.</summary>
     private void Settle()
     {
         _bar.Width = Target;
+        Draw(0, 1);
         foreach (var words in _words) Rest(words, !Folded);
         foreach (var mark in _marks) Rest(mark, Folded);
         // The scroller's own width follows the bar's, a layout pass later; its SizeChanged sets the frame.
         // At the end of a move the bar is already there, so nothing changes size and it is set here.
         if (_scroller.ActualWidth > 0) _frame.Width = _scroller.ActualWidth;
+    }
+
+    private const double Gutter = OnyxMetrics.GutterPage;
+
+    private static double Inner(FrameworkElement page) => Math.Max(1, page.ActualWidth - 2 * Gutter);
+
+    private FrameworkElement? Page => _frame.Children.Count > 0 ? (FrameworkElement)_frame.Children[0] : null;
+
+    /// <summary>Gives the page the width it will end with, and notes where it was and where it goes.</summary>
+    private void LayOutPage(double bar)
+    {
+        if (Page is not { } page || _scroller.ActualWidth <= 0) return;
+        // As drawn now, which in mid-motion is not as laid out.
+        _from = (bar, bar + page.ActualOffset.X + _shift + Gutter * _scale, Inner(page) * _scale);
+        _frame.Width = Math.Max(0, _scroller.ActualWidth + bar - Target);
+        _frame.UpdateLayout();
+        _to = (Target, Target + page.ActualOffset.X + Gutter, Inner(page));
+    }
+
+    /// <summary>Draws the page where the bar's edge leaves it, between the two ends.</summary>
+    private void Stretch()
+    {
+        if (Page is not { ActualWidth: > 0 } page) return;
+        var bar = _bar.ActualWidth;
+        var done = _to.Bar == _from.Bar ? 1 : Math.Clamp((bar - _from.Bar) / (_to.Bar - _from.Bar), 0, 1);
+        var scale = (_from.Width + (_to.Width - _from.Width) * done) / Inner(page);
+        Draw(_from.Left + (_to.Left - _from.Left) * done - bar - page.ActualOffset.X - Gutter * scale, scale);
+    }
+
+    /// <remarks>
+    /// On the visual, behind XAML's back. A RenderTransform, or the element's own Scale, makes XAML draw
+    /// every word again at each new width: 50 ms a frame, against 4.
+    /// </remarks>
+    private void Draw(double shift, double scale)
+    {
+        if (Page is not { } page) return;
+        (_shift, _scale) = (shift, scale);
+        ElementCompositionPreview.GetElementVisual(page).TransformMatrix =
+            Matrix4x4.CreateScale((float)scale, 1, 1) * Matrix4x4.CreateTranslation((float)shift, 0, 0);
     }
 
     private static void Rest(FrameworkElement element, bool shown)

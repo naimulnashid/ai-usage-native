@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.15 - 2026-12-28
+
+- **The page goes straight to its new width when the sidebar opens or closes.** It was
+  pushed past the window's edge first, and squeezed back when the sidebar stopped.
+- **The folded sidebar is narrower**, the same width as in Data Usage and Screen Time.
+
 ## 0.26.14 - 2026-12-28
 
 - **The open sidebar is narrower**, the same width as in Data Usage and Screen Time,

@@ -28,9 +28,6 @@ namespace UsageApp;
 /// </remarks>
 public sealed partial class MainWindow : Window
 {
-    // Wider than Onyx's folded sidebar: the agents' marks are 24 where a glyph is 19.
-    private const double RailCollapsed = 70;
-
     private readonly AppState _state;
     private readonly LogoStore _logos;
     private readonly UiSettings _settings;
@@ -214,9 +211,8 @@ public sealed partial class MainWindow : Window
         // its DESIRED width - so a page whose content asks for less than the
         // column (Projects: 1217 of 1384) slid ~80px right of the top bar.
         //
-        // OnyxSidebar sets that width, and holds it while the rail moves, so
-        // the page is laid out once when the rail settles rather than on every
-        // frame of its motion.
+        // OnyxSidebar sets that width: the page is laid out once, before the
+        // rail moves, rather than on every frame of its motion.
         _frame.Children.Add(column);
         _scroller.Content = _frame;
         // Behind the scroller: what the light theme's card shadows fall on.
@@ -359,10 +355,10 @@ public sealed partial class MainWindow : Window
 
     private Border BuildRail()
     {
-        _side = new OnyxSidebar(_rail, _scroller, _frame, _settings.RailCollapsed, RailCollapsed);
+        _side = new OnyxSidebar(_rail, _scroller, _frame, _settings.RailCollapsed);
         var stack = new StackPanel { Spacing = 4 };
 
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Padding = new Thickness(4, 0, 4, 18) };
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Padding = new Thickness(1.5, 0, 4, 18) };
         var burger = new Button
         {
             Width = 38,
@@ -389,7 +385,7 @@ public sealed partial class MainWindow : Window
         top.Children.Add(_side.Words(_railBrand));
 
         // In one block with its margins inside, so nothing below jumps when the heading goes.
-        _railGroup.Margin = new Thickness(10, 4, 10, 8);
+        _railGroup.Margin = new Thickness(8.5, 4, 8.5, 8);
         stack.Children.Add(new StackPanel { Children = { top, _side.Words(new Grid { Children = { _railGroup } }) } });
 
         // "All agents" first: the whole before its parts.
@@ -413,8 +409,8 @@ public sealed partial class MainWindow : Window
                 Height = 42,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
-                // The mark is centred in the folded rail as it stands; 8 leaves it all its width there.
-                Padding = new Thickness(10, 0, 8, 0),
+                // The mark is centred in the folded rail as it stands; 6 leaves it all its width there.
+                Padding = new Thickness(7.5, 0, 6, 0),
                 CornerRadius = new CornerRadius(Ui.RadiusSmall),
                 BorderThickness = new Thickness(1),
             };
@@ -433,7 +429,7 @@ public sealed partial class MainWindow : Window
         _rail.Background = OnyxTheme.SurfaceBrush;
         _rail.BorderBrush = OnyxTheme.BorderBrush;
         _rail.BorderThickness = new Thickness(0, 1, 1, 0);
-        _rail.Padding = new Thickness(12, 18, 12, 14);
+        _rail.Padding = new Thickness(10, 18, 10, 14);
         return _rail;
     }
 
