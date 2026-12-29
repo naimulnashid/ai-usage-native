@@ -125,34 +125,9 @@ public static class OnyxRedrawable
         var host = new Border();
         void Redraw()
         {
-            var focused = host.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as DependencyObject : null;
-            var name = focused is not null && Within(focused, host) ? AutomationProperties.GetName(focused) : null;
-            // Back the same way it came, so a click leaves no keyboard focus ring.
-            var how = focused is Control { FocusState: not FocusState.Unfocused } had ? had.FocusState : FocusState.Programmatic;
-            var card = build(Redraw, false);
-            host.Child = card;
-            if (string.IsNullOrEmpty(name) || card is not FrameworkElement fe) return;
-            fe.Loaded += (_, _) =>
-            {
-                if (Find(fe, name) is Control c) c.Focus(how);
-            };
+            OnyxFocus.Keep(host, () => host.Child = build(Redraw, false));
         }
         host.Child = build(Redraw, true);
         return host;
-    }
-
-    private static bool Within(DependencyObject d, DependencyObject ancestor)
-    {
-        for (var x = d; x is not null; x = VisualTreeHelper.GetParent(x))
-            if (x == ancestor) return true;
-        return false;
-    }
-
-    private static DependencyObject? Find(DependencyObject root, string name)
-    {
-        if (AutomationProperties.GetName(root) == name) return root;
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            if (Find(VisualTreeHelper.GetChild(root, i), name) is { } hit) return hit;
-        return null;
     }
 }

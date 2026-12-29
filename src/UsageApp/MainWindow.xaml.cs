@@ -911,7 +911,7 @@ public sealed partial class MainWindow : Window
         };
         try
         {
-            _pageHost.Content = _page.Build();
+            OnyxFocus.Keep(_pageHost, () => _pageHost.Content = _page.Build());
         }
         catch (Exception ex)
         {

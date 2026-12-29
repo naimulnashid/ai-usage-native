@@ -3,6 +3,12 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.26.17 - 2026-12-29
+
+- **The keyboard stays where it was when a page is built again**: new data arriving
+  rebuilt the page and sent it to the top of the window.
+  Moving by Tab now carries on from the same button.
+
 ## 0.26.16 - 2026-12-28
 
 - **No figure is cut off in a narrower window.** On All agents, the top card lost the
