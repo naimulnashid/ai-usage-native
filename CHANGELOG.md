@@ -3,6 +3,11 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.28.1 - 2026-12-30
+
+- **Pointing at a bar shows it.** The band behind a hovered bar could hardly be seen, above all in the
+  light theme.
+
 ## 0.28.0 - 2026-12-30
 
 - **The heat map answers questions.** Hover a square of its legend and only the days in that range
