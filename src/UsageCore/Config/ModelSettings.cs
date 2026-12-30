@@ -81,12 +81,23 @@ public static class ModelSettings
 
     public static ModelSettingsData Load(ProviderId provider, string? dataDir = null)
     {
-        var result = new ModelSettingsData();
-        var file = PathFor(provider, dataDir);
         try
         {
-            if (!File.Exists(file)) return result;
-            if (JsonNode.Parse(File.ReadAllText(file)) is not JsonObject root) return result;
+            return ForChange(provider, dataDir);
+        }
+        catch (IOException)
+        {
+            return new ModelSettingsData();
+        }
+    }
+
+    /// <summary><see cref="Load"/> for a save: throws when the file cannot be read, or the save would drop everything in it.</summary>
+    private static ModelSettingsData ForChange(ProviderId provider, string? dataDir)
+    {
+        var result = new ModelSettingsData();
+        try
+        {
+            if (SettingsFile.Read(PathFor(provider, dataDir)) is not { } text || JsonNode.Parse(text) is not JsonObject root) return result;
             if (root["pricing"] is JsonObject pricing)
             {
                 foreach (var (model, node) in pricing.Take(MaxModels))
@@ -125,7 +136,7 @@ public static class ModelSettings
                 }
             }
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return new ModelSettingsData();
         }
@@ -165,7 +176,7 @@ public static class ModelSettings
         if (color is not null && !ModelColors.IsPaletteColor(provider, color)) throw new ArgumentException("That colour is not one of this agent's shades.");
         if (name is not null && !IsValidDisplayName(name)) throw new ArgumentException($"A name needs 1 to {MaxNameLength} characters, with no space at either end.");
 
-        var current = Load(provider, dataDir);
+        var current = ForChange(provider, dataDir);
         if (clearRate) current.Pricing.Remove(model);
         else if (rate is not null) current.Pricing[model] = rate;
         if (clearColor) current.Colors.Remove(model);
@@ -180,7 +191,7 @@ public static class ModelSettings
     public static ModelSettingsData SaveOrder(ProviderId provider, IReadOnlyList<string> order, string? dataDir = null)
     {
         if (order.Any(m => !IsValidModelName(m))) throw new ArgumentException("Not a model name.");
-        var current = Load(provider, dataDir);
+        var current = ForChange(provider, dataDir);
         current.Order.Clear();
         current.Order.AddRange(order.Distinct(StringComparer.Ordinal));
         Write(provider, current, dataDir);
@@ -230,10 +241,7 @@ public static class ModelSettings
             ["order"] = new JsonArray(current.Order.Select(m => (JsonNode?)JsonValue.Create(m)).ToArray()),
         };
         var file = PathFor(provider, dataDir);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var temp = file + ".tmp";
-        File.WriteAllText(temp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        File.Move(temp, file, overwrite: true);
+        SettingsFile.Write(file, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 
     /// <summary>The card with the custom rates laid over it: what both parsers price with by default.</summary>

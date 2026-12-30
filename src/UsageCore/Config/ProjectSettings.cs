@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using UsageCore.Model;
+using UsageCore.View;
 
 namespace UsageCore.Config;
 
@@ -40,13 +41,24 @@ public static class ProjectSettings
     /// <summary>One agent's settings. Fails soft to none: the worst case is a project shown under its folder's name.</summary>
     public static ProjectConfig Load(ProviderId provider, string? dataDir = null)
     {
+        try
+        {
+            return ForChange(provider, dataDir);
+        }
+        catch (IOException)
+        {
+            return ProjectConfig.None;
+        }
+    }
+
+    /// <summary><see cref="Load"/> for a save: throws when the file cannot be read, or the save would drop everything in it.</summary>
+    private static ProjectConfig ForChange(ProviderId provider, string? dataDir)
+    {
         var merge = new Dictionary<string, string>(StringComparer.Ordinal);
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
-            var file = PathFor(provider, dataDir);
-            if (!File.Exists(file)) return ProjectConfig.None;
-            if (JsonNode.Parse(File.ReadAllText(file)) is not JsonObject root) return ProjectConfig.None;
+            if (SettingsFile.Read(PathFor(provider, dataDir)) is not { } text || JsonNode.Parse(text) is not JsonObject root) return ProjectConfig.None;
             if (root["merge"] is JsonObject merges)
             {
                 foreach (var (source, node) in merges.Take(MaxEntries))
@@ -65,7 +77,7 @@ public static class ProjectSettings
                 }
             }
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return ProjectConfig.None;
         }
@@ -99,7 +111,7 @@ public static class ProjectSettings
         if (name is { Length: 0 }) name = null;
         if (name is not null && !IsValidName(name)) throw new ArgumentException($"A name is 1 to {MaxNameLength} characters, on one line.");
 
-        var current = Load(provider, dataDir);
+        var current = ForChange(provider, dataDir);
         var names = new Dictionary<string, string>(current.DisplayNames, StringComparer.Ordinal);
         if (name is null) names.Remove(id);
         else names[id] = name;
@@ -121,7 +133,7 @@ public static class ProjectSettings
         if (target is not null && !IsValidId(target)) throw new ArgumentException("Not a project id.");
         if (target == source) throw new ArgumentException("A project cannot be merged into itself.");
 
-        var current = Load(provider, dataDir);
+        var current = ForChange(provider, dataDir);
         var merge = new Dictionary<string, string>(current.Merge, StringComparer.Ordinal);
         if (target is null)
         {
@@ -156,10 +168,7 @@ public static class ProjectSettings
                 .Select(kv => KeyValuePair.Create<string, JsonNode?>(kv.Key, kv.Value))),
         };
         var file = PathFor(provider, dataDir);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var temp = file + ".tmp";
-        File.WriteAllText(temp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-        File.Move(temp, file, overwrite: true);
+        SettingsFile.Write(file, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         return settings;
     }
 }

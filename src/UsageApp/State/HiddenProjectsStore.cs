@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using UsageCore;
 using UsageCore.Model;
+using UsageCore.View;
 
 namespace UsageApp.State;
 
@@ -19,11 +20,21 @@ public sealed class HiddenProjectsStore
 
     public IReadOnlySet<string> For(ProviderId provider)
     {
-        if (!_hidden.TryGetValue(provider, out var set))
+        try
         {
-            set = Load(provider);
-            _hidden[provider] = set;
+            return Known(provider);
         }
+        catch (IOException)
+        {
+            // Not kept: the next look reads the file again.
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>Throws when the file cannot be read: a save must not take that for "none hidden".</summary>
+    private HashSet<string> Known(ProviderId provider)
+    {
+        if (!_hidden.TryGetValue(provider, out var set)) _hidden[provider] = set = Load(provider);
         return set;
     }
 
@@ -32,8 +43,8 @@ public sealed class HiddenProjectsStore
         var file = AppPaths.HiddenProjectsFile(provider);
         try
         {
-            if (!File.Exists(file)) return new(StringComparer.Ordinal);
-            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            if (SettingsFile.Read(file) is not { } text) return new(StringComparer.Ordinal);
+            using var doc = JsonDocument.Parse(text);
             // Valid JSON of another shape ([], null, a number) holds no ids either.
             if (doc.RootElement.ValueKind != JsonValueKind.Object
                 || !doc.RootElement.TryGetProperty("hidden", out var list)
@@ -43,7 +54,7 @@ public sealed class HiddenProjectsStore
                 .Select(e => e.GetString()!)
                 .ToHashSet(StringComparer.Ordinal);
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             return new(StringComparer.Ordinal);
         }
@@ -52,16 +63,13 @@ public sealed class HiddenProjectsStore
     /// <summary>Hides or shows a project, and saves. Throws with a readable message on failure.</summary>
     public void Set(ProviderId provider, string projectId, bool hidden)
     {
-        var set = new HashSet<string>(For(provider), StringComparer.Ordinal);
+        var set = new HashSet<string>(Known(provider), StringComparer.Ordinal);
         if (hidden) set.Add(projectId);
         else set.Remove(projectId);
 
         var file = AppPaths.HiddenProjectsFile(provider);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var temp = file + ".tmp";
         var body = new JsonObject { ["hidden"] = new JsonArray([.. set.Order(StringComparer.Ordinal).Select(id => JsonValue.Create(id))]) };
-        File.WriteAllText(temp, body.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        File.Move(temp, file, overwrite: true);
+        SettingsFile.Write(file, body.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         _hidden[provider] = set;
     }
 }

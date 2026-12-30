@@ -26,12 +26,23 @@ public static class ProjectColorSettings
 
     public static Dictionary<string, string> Load(ProviderId provider, string? dataDir = null)
     {
+        try
+        {
+            return ForChange(provider, dataDir);
+        }
+        catch (IOException)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary><see cref="Load"/> for a save: throws when the file cannot be read, or the save would drop everything in it.</summary>
+    private static Dictionary<string, string> ForChange(ProviderId provider, string? dataDir)
+    {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
-            var file = PathFor(provider, dataDir);
-            if (!File.Exists(file)) return result;
-            if (JsonNode.Parse(File.ReadAllText(file)) is not JsonObject root || root["colors"] is not JsonObject colors) return result;
+            if (SettingsFile.Read(PathFor(provider, dataDir)) is not { } text || JsonNode.Parse(text) is not JsonObject root || root["colors"] is not JsonObject colors) return result;
             foreach (var (id, node) in colors.Take(MaxProjects))
             {
                 if (IsValidId(id) && node is JsonValue v && v.TryGetValue<string>(out var hex) && ProjectColors.IsHex(hex))
@@ -40,7 +51,7 @@ public static class ProjectColorSettings
                 }
             }
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return new Dictionary<string, string>(StringComparer.Ordinal);
         }
@@ -56,21 +67,18 @@ public static class ProjectColorSettings
     {
         if (!IsValidId(id)) throw new ArgumentException("Not a project id.");
         if (color is not null && !ProjectColors.IsHex(color)) throw new ArgumentException("A colour is written #RRGGBB.");
-        var current = Load(provider, dataDir);
+        var current = ForChange(provider, dataDir);
         if (color is null) current.Remove(id);
         else current[id] = color.ToUpperInvariant();
         if (current.Count > MaxProjects) throw new InvalidOperationException($"No more than {MaxProjects} projects can have a colour.");
 
         var file = PathFor(provider, dataDir);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var temp = file + ".tmp";
         var body = new JsonObject
         {
             ["version"] = 1,
             ["colors"] = new JsonObject(current.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))),
         };
-        File.WriteAllText(temp, body.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-        File.Move(temp, file, overwrite: true);
+        SettingsFile.Write(file, body.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         return current;
     }
 }

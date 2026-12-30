@@ -3,6 +3,13 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.27.2 - 2026-12-30
+
+- **One changed setting can no longer reset the others.** When the settings file could not be
+  read at that moment, the app saved its defaults over it.
+- The same for your own model prices, colours and names, and for projects renamed, merged,
+  coloured or hidden. A change that cannot be saved safely now says so.
+
 ## 0.27.1 - 2026-12-30
 
 - **"Last refreshed" is beside the Refresh button again.** The Cost | Tokens switch

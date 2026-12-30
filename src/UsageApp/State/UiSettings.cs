@@ -1,5 +1,6 @@
 using System.Text.Json;
 using UsageCore;
+using UsageCore.View;
 
 namespace UsageApp.State;
 
@@ -10,7 +11,8 @@ internal sealed partial class UiSettingsJson : System.Text.Json.Serialization.Js
 
 /// <summary>
 /// The app's own preferences (not the parser's - those are settings.json).
-/// Stored beside the archive; an unreadable file means the defaults.
+/// Stored beside the archive; a file that cannot be read means the
+/// defaults for now, and is never saved over with them.
 /// </summary>
 public sealed class UiSettings
 {
@@ -46,26 +48,36 @@ public sealed class UiSettings
 
     private static string FilePath => Path.Combine(AppPaths.DataDir, "app-settings.json");
 
-    public static UiSettings Load()
+    /// <summary>These are defaults standing in for a file that could not be read: saving them would lose what it holds.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool StandIn { get; private init; }
+
+    /// <param name="known">What to go on with when the file cannot be read; null for the defaults.</param>
+    public static UiSettings Load(UiSettings? known = null)
     {
         try
         {
-            if (File.Exists(FilePath)) return JsonSerializer.Deserialize(File.ReadAllText(FilePath), UiSettingsJson.Default.UiSettings) ?? new UiSettings();
+            return SettingsFile.Read(FilePath) is { } text ? JsonSerializer.Deserialize(text, UiSettingsJson.Default.UiSettings) ?? new UiSettings() : new UiSettings();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (IOException)
         {
+            return known ?? new UiSettings { StandIn = true };
         }
-        return new UiSettings();
+        catch (JsonException)
+        {
+            // Damaged: nothing in it to keep.
+            return new UiSettings();
+        }
     }
 
     public void Save()
     {
+        if (StandIn) return;
         try
         {
-            Directory.CreateDirectory(AppPaths.DataDir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, UiSettingsJson.Default.UiSettings));
+            SettingsFile.Write(FilePath, JsonSerializer.Serialize(this, UiSettingsJson.Default.UiSettings));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (IOException)
         {
             // A preference that did not stick is not worth an error.
         }

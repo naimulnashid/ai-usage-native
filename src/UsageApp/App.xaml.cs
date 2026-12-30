@@ -46,7 +46,7 @@ public partial class App : Application
             foreach (var meta in Providers.All) _ = _state!.RefreshAsync(meta.Id);
         }
         // The one setting the tray's menu changes; the rest are this window's own.
-        else if (Asked("--reload-settings")) _settings.AutoRefresh = UiSettings.Load().AutoRefresh;
+        else if (Asked("--reload-settings")) _settings.AutoRefresh = UiSettings.Load(_settings).AutoRefresh;
         else
         {
             // A tray started after this window does not know it yet.
