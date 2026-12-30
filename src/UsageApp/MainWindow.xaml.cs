@@ -472,8 +472,9 @@ public sealed partial class MainWindow : Window
             return Parts.MeasureSwitch(_ctx.Tokens, SetMeasure);
         });
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        actions.Children.Add(_measure);
+        // Refresh first: "Last refreshed" stays beside the button it is about (owner, 2026-12-30).
         actions.Children.Add(_refresh);
+        actions.Children.Add(_measure);
 
         return new OnyxTopBar(left, SettingsButton(), choice =>
         {

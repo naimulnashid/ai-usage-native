@@ -198,7 +198,7 @@ function build(key) {
   for (let i = 0; i < DAYS; i++) {
     const date = new Date(END.getTime() - (DAYS - 1 - i) * DAY_MS);
     const p = 0.12 + 0.55 * (i / DAYS);
-    const day = { date, combined: cell(), perModel: cfg.models.map(() => cell()), projects: new Map(), runtimeByHour: new Array(24).fill(0) };
+    const day = { date, combined: cell(), perModel: cfg.models.map(() => cell()), projects: new Map(), projectTokens: new Map(), runtimeByHour: new Array(24).fill(0) };
     // The last few days are always active, so today has a figure for the tray.
     if (rnd() < p || i >= DAYS - 3) {
       let msgs = (8 + rnd() * 55) * cfg.scale * (rnd() < 0.08 ? 2.6 : 1);
@@ -211,7 +211,7 @@ function build(key) {
       names.forEach((name, k) => {
         const pm = msgs * (shares[k] / shareSum);
         const proj = projectTotals.get(name);
-        let projCost = 0;
+        let projCost = 0, projTokens = 0;
         cfg.models.forEach((m, mi) => {
           const n = Math.round(pm * m.w * (0.3 + rnd() * 1.4));
           if (n <= 0) return;
@@ -236,7 +236,7 @@ function build(key) {
           add(day.perModel[mi], c);
           add(proj.perModel[mi], c);
           add(day.combined, c);
-          projCost += c.cost;
+          projCost += c.cost; projTokens += totalTokens(c);
           proj.tokens += totalTokens(c);
           proj.runtime += c.runtime;
           proj.msgs += c.msgs;
@@ -244,6 +244,7 @@ function build(key) {
         proj.cost += projCost;
         proj.days += 1;
         day.projects.set(name, (day.projects.get(name) ?? 0) + projCost);
+        day.projectTokens.set(name, (day.projectTokens.get(name) ?? 0) + projTokens);
       });
       const peak = Math.floor(9 + rnd() * 14) % 24;
       hours[peak] += day.combined.msgs * 0.4;
@@ -305,10 +306,13 @@ function combine(parts) {
   };
   const days = parts[0].all.map(({ date }, n) => {
     const each = parts.map((d) => d.all[n]);
-    const projects = new Map();
-    each.forEach((x) => x.projects.forEach((cost, name) => projects.set(name, (projects.get(name) ?? 0) + cost)));
+    const merged = (field) => {
+      const sums = new Map();
+      each.forEach((x) => x[field].forEach((v, name) => sums.set(name, (sums.get(name) ?? 0) + v)));
+      return sums;
+    };
     return {
-      date, projects,
+      date, projects: merged('projects'), projectTokens: merged('projectTokens'),
       combined: each.reduce((a, x) => add(a, x.combined), cell()),
       perModel: models.map(({ p, i }) => each[p].perModel[i]),
       runtimeByHour: each[0].runtimeByHour.map((_, h) => each.reduce((s, x) => s + x.runtimeByHour[h], 0)),
@@ -430,6 +434,14 @@ function splitLine() {
     .map(({ key, x }) => `<span><i style="background:var(--${key})"></i>${x.cfg.label} <b>${usd(x.combined.cost)}</b> ${Math.round((x.combined.cost / total) * 100)}%</span>`).join('')}</div>`;
 }
 
+/** Cost or tokens: one switch for every chart that can count either, as in the app. Cost first, not remembered. */
+let byTokens = false;
+/** A cell counted in the measure shown, and how that measure is written. */
+const measured = (c) => (byTokens ? totalTokens(c) : c.cost);
+const written = (v) => (byTokens ? tokens(v) : usd(v));
+const tick = (v) => (byTokens ? tokens(v).replace(/\.?0+(?=[KMB]$)/, '') : '$' + v.toFixed(v % 1 ? (v < 1 ? 2 : 1) : 0));
+const title = (id, cost, tokenTitle) => { document.getElementById(id).textContent = byTokens ? tokenTitle : cost; };
+
 function drawHead(d) {
   const c = d.combined;
   const first = d.days[0].date, last = d.days[d.days.length - 1].date;
@@ -448,72 +460,75 @@ function drawHead(d) {
   countUp(document.querySelectorAll('#v-head [data-count]'));
 }
 
-/** The app's above-trend rule (Onyx's): over 3.5 times the mean of the days shown, with three days to compare. */
+/** The app's above-trend rule (Onyx's): over 3.5 times the mean of the days shown, 3 by tokens, with three days to compare. */
 function spikes(values) {
   if (values.length < 3) return values.map(() => false);
   const mean = values.reduce((s, v) => s + v, 0) / values.length;
-  return values.map((v) => v > 3.5 * mean);
+  return values.map((v) => v > (byTokens ? 3 : 3.5) * mean);
 }
 
 function drawSpend(d) {
+  title('spend-title', 'Daily combined spend', 'Daily combined tokens');
   const W = widthOf('v-spend'), H = 340, L = 60, R = 10, T = 10, B = 32;
   const days = d.days.slice(-90);
-  const vals = days.map((x) => x.combined.cost);
+  const vals = days.map((x) => measured(x.combined));
   const marks = spikes(vals);
   const ticks = niceTicks(Math.max(...vals));
   const top = ticks[4];
   const x = (i) => L + ((W - L - R) * i) / (days.length - 1);
   const y = (v) => H - B - ((H - B - T) * v) / top;
-  const line = curve(days.map((dd, i) => [x(i), y(dd.combined.cost)]));
+  const line = curve(days.map((dd, i) => [x(i), y(vals[i])]));
   const area = `${line}L${x(days.length - 1)},${y(0)}L${x(0)},${y(0)}Z`;
-  const dots = days.map((dd, i) => (marks[i] ? `<circle cx="${x(i)}" cy="${y(dd.combined.cost)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" class="fade"/>` : '')).join('');
-  const largest = d.projects[0];
+  const dots = days.map((dd, i) => (marks[i] ? `<circle cx="${x(i)}" cy="${y(vals[i])}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" class="fade"/>` : '')).join('');
+  const largest = [...d.projects].sort((a, b) => (byTokens ? b.tokens - a.tokens : b.cost - a.cost))[0];
   document.getElementById('v-spend').innerHTML =
-    `<div class="chart-top"><div class="callout"><span class="callout-label">Largest project</span><span class="callout-name">${esc(largest.name)}</span> <span class="callout-value">${usd(largest.cost)}</span></div></div>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily combined spend over the last ${days.length} days">
+    `<div class="chart-top"><div class="callout"><span class="callout-label">Largest project</span><span class="callout-name">${esc(largest.name)}</span> <span class="callout-value">${written(byTokens ? largest.tokens : largest.cost)}</span></div></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily combined ${byTokens ? 'tokens' : 'spend'} over the last ${days.length} days">
       <defs><linearGradient id="g-spend" x1="0" x2="0" y1="0" y2="1">
         <stop offset="0" stop-color="var(--accent)" stop-opacity="0.45"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0.02"/>
       </linearGradient></defs>
-      ${yAxis(ticks, L, W - R, y, (v) => '$' + v.toFixed(v < 10 && v % 1 ? 1 : 0))}
+      ${yAxis(ticks, L, W - R, y, tick)}
       <path d="${area}" fill="url(#g-spend)" class="fade"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" class="fade"/>
       ${dots}${xDates(days, x, H - 6, 10)}
-      ${hitStrips(days, x, T, H - B - T, (dd, i) => `<b>${fmtDayLong(dd.date)}</b><span style="color:var(--accent-bright);font-weight:650;font-size:var(--fs-small)">${usd(dd.combined.cost)}</span>${marks[i] ? ' <small>above trend</small>' : ''}`)}
+      ${hitStrips(days, x, T, H - B - T, (dd, i) => `<b>${fmtDayLong(dd.date)}</b><span style="color:var(--accent-bright);font-weight:650;font-size:var(--fs-small)">${written(vals[i])}</span>${marks[i] ? ' <small>above trend</small>' : ''}`)}
     </svg>`;
 }
 
 function drawCost(d) {
-  const models = d.cfg.models.map((m, i) => ({ m, c: d.perModel[i] })).sort((a, b) => b.c.cost - a.c.cost);
+  title('cost-title', 'Cost by model', 'Tokens by model');
+  const models = d.cfg.models.map((m, i) => ({ m, c: d.perModel[i] })).sort((a, b) => measured(b.c) - measured(a.c));
   // Room for the longest name at the axis size.
   const W = widthOf('v-cost'), L = Math.min(210, 24 + 8 * Math.max(...models.map(({ m }) => m.id.length))), R = 26, rowH = 42, T = 4;
   const H = T + models.length * rowH + 32;
-  const ticks = niceTicks(models[0].c.cost);
+  const ticks = niceTicks(measured(models[0].c));
   const x = (v) => L + ((W - L - R) * v) / ticks[4];
   let s = '';
   ticks.forEach((v) => {
-    s += `<line x1="${x(v)}" x2="${x(v)}" y1="${T}" y2="${H - 28}" stroke="var(--chart-grid)"/><text x="${x(v)}" y="${H - 6}" text-anchor="middle">$${v.toFixed(v % 1 ? 2 : 0)}</text>`;
+    s += `<line x1="${x(v)}" x2="${x(v)}" y1="${T}" y2="${H - 28}" stroke="var(--chart-grid)"/><text x="${x(v)}" y="${H - 6}" text-anchor="middle">${tick(v)}</text>`;
   });
   models.forEach(({ m, c }, i) => {
     const by = T + i * rowH + 8, bh = rowH - 16;
-    const tip = `<b>${esc(m.id)}</b>${tipRow(modelColor(m), 'Spend', usd(c.cost))}${tipRow(modelColor(m), 'Share', pct(c.cost / d.combined.cost))}${tipRow(modelColor(m), 'Tokens', tokens(totalTokens(c)))}`;
+    const tip = `<b>${esc(m.id)}</b>${tipRow(modelColor(m), 'Spend', usd(c.cost))}${tipRow(modelColor(m), 'Share', pct(measured(c) / measured(d.combined)))}${tipRow(modelColor(m), 'Tokens', tokens(totalTokens(c)))}`;
     s += `<text x="${L - 10}" y="${by + bh / 2 + 5}" text-anchor="end">${esc(m.id)}</text>`;
-    s += `<rect class="draw-x" style="animation-delay:${i * 60}ms" x="${L}" y="${by}" width="${Math.max(2, x(c.cost) - L)}" height="${bh}" rx="4" fill="${modelColor(m)}" data-tip="${esc(tip)}"/>`;
+    s += `<rect class="draw-x" style="animation-delay:${i * 60}ms" x="${L}" y="${by}" width="${Math.max(2, x(measured(c)) - L)}" height="${bh}" rx="4" fill="${modelColor(m)}" data-tip="${esc(tip)}"/>`;
   });
-  document.getElementById('v-cost').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Estimated spend per model, dearest first">${s}</svg>`;
+  document.getElementById('v-cost').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${byTokens ? 'Tokens' : 'Estimated spend'} per model, largest first">${s}</svg>`;
 }
 
+/** The app's own icons, Lucide's (src/UsageApp/Controls/LineIcon.cs). */
 const ICONS = {
-  sessions: '<path d="M4 6h16M4 12h16M4 18h10"/>',
-  messages: '<path d="M4 5h16v11H9l-5 4z"/>',
-  hourglass: '<path d="M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9"/>',
-  model: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 9h6v6H9z"/>',
-  input: '<path d="M12 4v12M6 10l6 6 6-6M5 20h14"/>',
-  output: '<path d="M12 20V8M6 14l6-6 6 6M5 4h14"/>',
-  cache: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
-  peak: '<path d="M3 20l6-8 4 4 8-11"/>',
-  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
-  flame: '<path d="M12 21c4 0 6-3 6-6 0-4-4-6-4-11-3 2-4 5-4 7-1-1-2-2-2-4-2 2-2 5-2 8 0 3 2 6 6 6z"/>',
-  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>',
-  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  sessions: '<path d="M7 11 l2 -2 l-2 -2 M11 13 h4 M5 3 h14 a2 2 0 0 1 2 2 v14 a2 2 0 0 1 -2 2 h-14 a2 2 0 0 1 -2 -2 v-14 a2 2 0 0 1 2 -2 Z"/>',
+  messages: '<path d="M22 17 a2 2 0 0 1 -2 2 H6.828 a2 2 0 0 0 -1.414 0.586 l-2.202 2.202 A0.71 0.71 0 0 1 2 21.286 V5 a2 2 0 0 1 2 -2 h16 a2 2 0 0 1 2 2 Z"/>',
+  hourglass: '<path d="M5 22 h14 M5 2 h14 M17 22 v-4.172 a2 2 0 0 0 -0.586 -1.414 L12 12 l-4.414 4.414 A2 2 0 0 0 7 17.828 V22 M7 2 v4.172 a2 2 0 0 0 0.586 1.414 L12 12 l4.414 -4.414 A2 2 0 0 0 17 6.172 V2"/>',
+  model: '<path d="M12 20 v2 M12 2 v2 M17 20 v2 M17 2 v2 M2 12 h2 M2 17 h2 M2 7 h2 M20 12 h2 M20 17 h2 M20 7 h2 M7 20 v2 M7 2 v2 M6 4 h12 a2 2 0 0 1 2 2 v12 a2 2 0 0 1 -2 2 h-12 a2 2 0 0 1 -2 -2 v-12 a2 2 0 0 1 2 -2 Z M9 8 h6 a1 1 0 0 1 1 1 v6 a1 1 0 0 1 -1 1 h-6 a1 1 0 0 1 -1 -1 v-6 a1 1 0 0 1 1 -1 Z"/>',
+  input: '<path d="M12 17 V3 M6 11 l6 6 l6 -6 M19 21 H5"/>',
+  output: '<path d="M18 9 l-6 -6 l-6 6 M12 3 v14 M5 21 h14"/>',
+  cache: '<path d="M3 5 a9 3 0 1 0 18 0 a9 3 0 1 0 -18 0 Z M3 5 v14 a9 3 0 0 0 18 0 V5 M3 12 a9 3 0 0 0 18 0"/>',
+  peak: '<path d="M8 3 l4 8 l5 -5 l5 15 H2 L8 3 Z"/>',
+  calendar: '<path d="M8 2 v3 M16 2 v3 M5 3 h14 a2 2 0 0 1 2 2 v14 a2 2 0 0 1 -2 2 h-14 a2 2 0 0 1 -2 -2 v-14 a2 2 0 0 1 2 -2 Z M3 9 h18 M8 13 h0.01 M12 13 h0.01 M16 13 h0.01 M8 17 h0.01 M12 17 h0.01 M16 17 h0.01"/>',
+  flame: '<path d="M12 3 q1 4 4 6.5 t3 5.5 a1 1 0 0 1 -14 0 a5 5 0 0 1 1 -3 a1 1 0 0 0 5 0 c0 -2 -1.5 -3 -1.5 -5 q0 -2 2.5 -4"/>',
+  trophy: '<path d="M10 14.66 V17 a1 1 0 0 1 -1 1 a2 2 0 0 0 -2 2 v2 M14 14.66 V17 a1 1 0 0 0 1 1 a2 2 0 0 1 2 2 v2 M17.916 10 H19.5 A2.5 2.5 0 0 0 22 7.5 V5 a1 1 0 0 0 -1 -1 h-3 M4 22 h16 M6 9 a6 6 0 0 0 12 0 V3 a1 1 0 0 0 -1 -1 H7 a1 1 0 0 0 -1 1 Z M6.084 10 H4.5 A2.5 2.5 0 0 1 2 7.5 V5 a1 1 0 0 1 1 -1 h3"/>',
+  clock: '<path d="M2 12 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 Z M12 6 v6 l4 2"/>',
 };
 
 function drawCards(d) {
@@ -527,26 +542,23 @@ function drawCards(d) {
     ['Longest chat', 'hourglass', duration(d.longestChat), `18 Nov · ${d.projects[1].name}`, 'The most active runtime in one chat, measured like total runtime, not first-to-last wall clock.'],
     ['Top model', 'model', `<span class="mdot" style="background:${modelColor(top)}"></span><span class="top-model" style="color:${modelColor(top)}" title="${esc(top.id)}">${esc(top.id)}</span>`, 'by total tokens', null],
     ['Input tokens', 'input', tokens(c.input), 'uncached prompt', 'Prompt tokens charged at the full input rate. Anything served from cache is counted under Cached tokens instead.'],
-    ['Output tokens', 'output', tokens(c.output), codex || d.cfg.both ? `incl. ${tokens(c.reasoning)} reasoning` : 'generated', codex || d.cfg.both ? 'Reasoning tokens are part of output, so they are not added again.' : null],
+    ['Output tokens', 'output', tokens(c.output), codex || d.cfg.both ? `incl. ${tokens(c.reasoning)} reasoning` : 'generated', null],
     ['Cached tokens', 'cache', tokens(cached), codex ? 'read from cache' : `${tokens(c.read)} read · ${tokens(c.w5 + c.w1)} written`, null],
     ['Peak tokens', 'peak', tokens(d.peakTokens), `2 Dec · ${d.projects[0].name}`, 'The heaviest single chat, with the subagent threads it spawned folded in.'],
     ['Active days', 'calendar', count(d.activeDays), 'days with any usage', null],
-    ['Current streak', 'flame', `${d.current}d`, 'consecutive days', 'Consecutive active days ending today. Resets once a full day passes with no usage.'],
+    ['Current streak', 'flame', `${d.current}d`, 'consecutive days', null],
     ['Longest streak', 'trophy', `${d.longest}d`, 'consecutive days', null],
-    ['Peak hour', 'clock', hour(d.peakHour), `most ${d.cfg.noun}`, 'Busiest hour of the day by message count, in your configured local offset.'],
+    ['Peak hour', 'clock', hour(d.peakHour), `most ${d.cfg.noun}`, null],
   ];
-  document.getElementById('v-cards').innerHTML = cards.map(([label, icon, value, sub, tip]) => `<div class="acard">
-      <div class="h-label"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>${esc(label)}${tip ? ` <button type="button" class="info" aria-label="About ${label.toLowerCase()}" data-tip="${esc(`<b>About ${label.toLowerCase()}</b>${tip}`)}">i</button>` : ''}</div>
-      <div class="v">${value}</div><div class="s" title="${esc(sub)}">${esc(sub)}</div></div>`).join('');
+  document.getElementById('v-cards').innerHTML = cards.map(([label, icon, value, sub, tip]) => `<div class="acard"${tip ? ` data-tip="${esc(tip)}"` : ''}>
+      <div class="h-label"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>${esc(label)}</div>
+      <div class="v">${value}</div><div class="s">${esc(sub)}</div></div>`).join('');
 }
 
-const heatExpanded = { spend: false, tokens: false };
-/** Cost | Tokens on the heat map: cost first, not remembered. The app has one switch for every chart. */
-let heatMode = 'spend';
+let heatExpanded = false;
 /** Daily activity (spend) or Daily token activity: the same strip, counting a different thing. */
-function drawHeat(d, measure = 'spend') {
-  const byTokens = measure === 'tokens';
-  const value = (x) => (byTokens ? totalTokens(x.combined) : x.combined.cost);
+function drawHeat(d) {
+  const value = (x) => measured(x.combined);
   const fmt = byTokens ? (v) => `${tokens(v)} tokens` : usd;
   const ramp = d.cfg.ramp[isLight() ? 'light' : 'dark'];
   const byTime = new Map(d.all.map((x) => [x.date.getTime(), value(x)]));
@@ -581,7 +593,7 @@ function drawHeat(d, measure = 'spend') {
   const n = d.all.length;
   const thisWeek = sum(n - 7, n), prevWeek = sum(n - 14, n - 7);
   const change = prevWeek > 0 ? (thisWeek - prevWeek) / prevWeek : 0;
-  const expanded = heatExpanded[measure];
+  const expanded = heatExpanded;
   // Green for more and red for less, in both measures, as in the app: more means more work done.
   const trend = change > 0 ? 'up' : change < 0 ? 'down' : '';
   if (!expanded) {
@@ -601,13 +613,13 @@ function drawHeat(d, measure = 'spend') {
   html += `<div class="hm-foot"><span>${fmt(total)} across ${active} active days ${expanded ? `since ${fmtDay(d.days[0].date)}` : 'in the last 6 months'}</span>
     <button type="button" class="mini-btn" aria-expanded="${expanded}">${expanded ? 'Back to 6 months' : 'Expand'}</button>
     <span class="hm-scale">Less ${ramp.map((c) => `<i style="background:${c}"></i>`).join('')} More</span></div>`;
-  document.getElementById('heat-title').textContent = byTokens ? 'Daily token activity' : 'Daily activity';
+  title('heat-title', 'Daily activity', 'Daily token activity');
   const el = document.getElementById('v-heat');
   el.innerHTML = html;
-  el.querySelector('.mini-btn').addEventListener('click', () => { heatExpanded[measure] = !expanded; drawHeat(d, measure); });
+  el.querySelector('.mini-btn').addEventListener('click', () => { heatExpanded = !expanded; drawHeat(d); });
 }
 
-/** Stacked areas over days, the first series at the bottom: Daily spend by project and by agent. */
+/** Stacked areas over days, the first series at the bottom: by project and by agent. Values come in the measure shown. */
 function stackedAreas(id, days, series, label) {
   const W = widthOf(id), H = 340, L = 60, R = 10, T = 10, B = 32;
   const totals = days.map((_, i) => series.reduce((s, se) => s + se.vals[i], 0));
@@ -630,21 +642,22 @@ function stackedAreas(id, days, series, label) {
   const every = days.length > 120 ? 30 : days.length > 40 ? 14 : 4;
   document.getElementById(id).innerHTML =
     `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
-      ${yAxis(ticks, L, W - R, y, (v) => '$' + v.toFixed(v % 1 ? 1 : 0))}${layers}${xDates(days, x, H - 6, every)}
+      ${yAxis(ticks, L, W - R, y, tick)}${layers}${xDates(days, x, H - 6, every)}
       ${hitStrips(days, x, T, H - B - T, (dd, i) => `<b>${fmtDayLong(dd.date)}</b>` + (series.map((se) => [se, se.vals[i]]).filter(([, v]) => v > 0)
-        .sort((a, b) => b[1] - a[1]).map(([se, v]) => tipRow(se.color, se.name, usd(v))).join('') || 'No usage'))}
+        .sort((a, b) => b[1] - a[1]).map(([se, v]) => tipRow(se.color, se.name, written(v))).join('') || 'No usage'))}
     </svg>`;
 }
 
 let agentRange = '30';
 /** All agents' own chart, so it is the same whichever agent the gallery shows. */
 function drawAgents() {
+  title('by-agent-title', 'Daily spend by agent', 'Daily tokens by agent');
   const start = Math.max(...EACH.map(([, d]) => d.all.length)) - (agentRange === 'all' ? DAYS : Number(agentRange));
   const days = DATA.claude.all.slice(Math.max(0, start));
   const series = EACH.map(([key, d]) => ({
-    key, name: d.cfg.label, color: d.cfg.accent[isLight() ? 'light' : 'dark'], vals: d.all.slice(Math.max(0, start)).map((x) => x.combined.cost),
+    key, name: d.cfg.label, color: d.cfg.accent[isLight() ? 'light' : 'dark'], vals: d.all.slice(Math.max(0, start)).map((x) => measured(x.combined)),
   })).sort((a, b) => b.vals.reduce((s, v) => s + v, 0) - a.vals.reduce((s, v) => s + v, 0));
-  stackedAreas('v-agents', days, series, 'Daily spend stacked by agent');
+  stackedAreas('v-agents', days, series, `Daily ${byTokens ? 'tokens' : 'spend'} stacked by agent`);
   // Each agent's own mark, as the switch at the top draws it.
   const mark = (key) => document.querySelector(`#hero-seg [data-agent="${key}"] .seg-mark`).outerHTML;
   document.getElementById('v-agents-legend').innerHTML = series.map((se) =>
@@ -701,27 +714,27 @@ function drawRhythm(d) {
 
 let projRange = '30';
 function drawProjects(d) {
+  title('proj-title', 'Daily spend by project', 'Daily tokens by project');
+  const of = (x, name) => (byTokens ? x.projectTokens : x.projects).get(name) ?? 0;
   const days = projRange === 'all' ? d.days : d.days.slice(-Number(projRange));
   // The top eight over the days shown get a band; the rest are summed into Other.
-  const inRange = d.projects.map((p) => ({ p, cost: days.reduce((s, x) => s + (x.projects.get(p.name) ?? 0), 0) }))
-    .filter((x) => x.cost > 0).sort((a, b) => b.cost - a.cost);
+  const inRange = d.projects.map((p) => ({ p, sum: days.reduce((s, x) => s + of(x, p.name), 0) }))
+    .filter((x) => x.sum > 0).sort((a, b) => b.sum - a.sum);
   const top = inRange.slice(0, 8);
   const rest = inRange.slice(8);
-  const series = top.map(({ p }) => ({ name: p.name, color: p.color, vals: days.map((x) => x.projects.get(p.name) ?? 0) }));
-  if (rest.length) series.push({ name: 'Others', color: 'var(--series-other)', vals: days.map((x) => rest.reduce((s, r) => s + (x.projects.get(r.p.name) ?? 0), 0)) });
-  stackedAreas('v-proj', days, series, 'Daily spend stacked by project');
+  const series = top.map(({ p }) => ({ name: p.name, color: p.color, vals: days.map((x) => of(x, p.name)) }));
+  if (rest.length) series.push({ name: 'Others', color: 'var(--series-other)', vals: days.map((x) => rest.reduce((s, r) => s + of(x, r.p.name), 0)) });
+  stackedAreas('v-proj', days, series, `Daily ${byTokens ? 'tokens' : 'spend'} stacked by project`);
   document.getElementById('v-proj-legend').innerHTML = series.map((se) =>
     `<span><i style="background:${se.color}"></i>${se.name === 'Others' ? '' : logo(se.name)}${esc(se.name)}</span>`).join('');
 }
 
-let stackMode = 'spend';
 function drawStack(d) {
   const W = widthOf('v-stack'), H = 340, L = 78, R = 10, T = 10, B = 32;
   const days = d.days.slice(-30);
-  const spend = stackMode === 'spend';
-  document.getElementById('stack-title').textContent = spend ? 'Daily spend by model' : 'Daily tokens by model';
-  const val = (c) => (spend ? c.cost : totalTokens(c));
-  const fmt = spend ? (v) => '$' + v.toFixed(v % 1 ? 1 : 0) : tokens;
+  const spend = !byTokens;
+  title('stack-title', 'Daily spend by model', 'Daily tokens by model');
+  const val = measured;
   const totals = days.map((x) => val(x.combined));
   const ticks = niceTicks(Math.max(...totals));
   const slot = (W - L - R) / days.length;
@@ -747,7 +760,7 @@ function drawStack(d) {
   });
   const x = (i) => L + slot * i + slot / 2;
   document.getElementById('v-stack').innerHTML =
-    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily ${spend ? 'spend' : 'tokens'} by model, stacked">${yAxis(ticks, L, W - R, y, fmt)}${bars}${xDates(days, x, H - 6, 4)}</svg>`;
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily ${spend ? 'spend' : 'tokens'} by model, stacked">${yAxis(ticks, L, W - R, y, tick)}${bars}${xDates(days, x, H - 6, 4)}</svg>`;
 
   const sum = d.cfg.models.map((_, mi) => days.reduce((a, x) => add(a, { ...x.perModel[mi] }), cell()));
   const grand = sum.reduce((s, c) => s + val(c), 0);
@@ -1068,7 +1081,7 @@ function drawTray() {
 
 function drawAll() {
   const d = DATA[agent];
-  drawHead(d); drawSpend(d); drawAgents(); drawRhythm(d); drawCost(d); drawCards(d); drawHeat(d, heatMode); drawProjects(d);
+  drawHead(d); drawSpend(d); drawAgents(); drawRhythm(d); drawCost(d); drawCards(d); drawHeat(d); drawProjects(d);
   drawStack(d); drawDonut(d); drawDonut(d, 'tokens'); drawProjectCards(d); drawTokens(d); drawPrices(d); drawDaily(d); drawTray();
 }
 
@@ -1119,30 +1132,37 @@ function pickRadio(group, btn) {
 const pickAgent = (key) => {
   agent = key;
   document.getElementById('charts').dataset.agent = key;
+  document.getElementById('measure-seg').dataset.agent = key; // the chosen measure in that agent's colour
   document.getElementById('charts-agent').textContent = DATA[key].cfg.label;
   editing = null;
 };
 pickAgent(agent);
-document.addEventListener('agentchange', (e) => {
-  // The switcher follows down the page, and the charts above the one being read
-  // can change height, so that card is held where it was.
+/** The switches follow down the page, and a redraw can change a chart's height, so the card being read is held where it was. */
+function holdReading(redraw) {
   const under = document.querySelector('.header').offsetHeight + document.getElementById('seg-bar').offsetHeight;
   const inGallery = document.getElementById('gallery').getBoundingClientRect().top < under;
   const reading = inGallery && [...document.querySelectorAll('#gallery .viz')].find((v) => v.getBoundingClientRect().bottom > under + 80);
   const before = reading ? reading.getBoundingClientRect().top : 0;
-  pickAgent(e.detail);
-  drawAll();
+  redraw();
   if (reading) window.scrollBy({ top: reading.getBoundingClientRect().top - before, behavior: 'instant' });
-});
+}
+document.addEventListener('agentchange', (e) => holdReading(() => { pickAgent(e.detail); drawAll(); }));
 
 const range = document.getElementById('proj-range');
 range.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { projRange = b.dataset.range; pickRadio(range, b); drawProjects(DATA[agent]); }));
 const agentDays = document.getElementById('agent-range');
 agentDays.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { agentRange = b.dataset.range; pickRadio(agentDays, b); drawAgents(); }));
-const heatSeg = document.getElementById('heat-mode');
-heatSeg.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { heatMode = b.dataset.mode; pickRadio(heatSeg, b); drawHeat(DATA[agent], heatMode); }));
-const mode = document.getElementById('stack-mode');
-mode.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { stackMode = b.dataset.mode; pickRadio(mode, b); drawStack(DATA[agent]); }));
+// One switch for every chart that can count either, in the bar with the agents (Hero.astro).
+const measure = document.getElementById('measure-seg');
+measure.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => {
+  if ((b.dataset.measure === 'tokens') === byTokens) return;
+  byTokens = b.dataset.measure === 'tokens';
+  pickRadio(measure, b);
+  holdReading(() => {
+    const d = DATA[agent];
+    drawSpend(d); drawAgents(); drawCost(d); drawHeat(d); drawStack(d); drawProjects(d);
+  });
+}));
 
 document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });

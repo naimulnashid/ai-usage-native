@@ -3,6 +3,11 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.27.1 - 2026-12-30
+
+- **"Last refreshed" is beside the Refresh button again.** The Cost | Tokens switch
+  stood between them; it is now to the right of Refresh.
+
 ## 0.27.0 - 2026-12-30
 
 - **One Cost | Tokens switch for every chart**, in the top bar. It was on two charts

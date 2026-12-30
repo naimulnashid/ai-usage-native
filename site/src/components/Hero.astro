@@ -62,6 +62,12 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
             ))
           }
         </div>
+        <!-- Cost or tokens, for every chart at once, as in the app's top bar. Only
+             while the charts are on screen: nothing up here follows it. -->
+        <div class="seg hero-seg measure-seg" id="measure-seg" role="radiogroup" aria-label="What the charts count">
+          <button type="button" role="radio" aria-checked="true" data-measure="cost">Cost</button>
+          <button type="button" role="radio" aria-checked="false" data-measure="tokens">Tokens</button>
+        </div>
       </div>
     </div>
 
@@ -130,6 +136,7 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
     }
     const push = stuck ? Math.min(0, charts.getBoundingClientRect().bottom - top - bar.offsetHeight) : 0;
     bar.style.transform = push ? `translateY(${push}px)` : '';
+    bar.classList.toggle('at-charts', stuck && charts.getBoundingClientRect().top < window.innerHeight * 0.7);
     // Off screen it must not take a Tab stop.
     bar.style.visibility = push <= -bar.offsetHeight ? 'hidden' : '';
   };
@@ -264,6 +271,22 @@ const sizes = '(min-width: 1480px) 1260px, (min-width: 720px) calc(90vw - 72px),
     backdrop-filter: saturate(1.4) blur(14px);
     -webkit-backdrop-filter: saturate(1.4) blur(14px);
     border-bottom: 1px solid var(--border);
+  }
+
+  .seg-bar {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px 16px;
+  }
+
+  /* Hidden, not removed: the bar keeps its height when this comes in. */
+  .measure-seg {
+    flex: none;
+    visibility: hidden;
+  }
+
+  .seg-bar.at-charts .measure-seg {
+    visibility: inherit;
   }
 
   .hero-seg button {

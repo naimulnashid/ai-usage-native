@@ -58,6 +58,8 @@
 @media (min-width: 900px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .acard { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--surface-inset); transition: transform 180ms, border-color 180ms; min-width: 0; }
 .acard:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+/* Sentence case, as the app's own: twelve in capitals are harder to scan. */
+.acard .h-label { font: 500 var(--fs-small) var(--font-sans); letter-spacing: 0; text-transform: none; }
 .acard .h-label svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .acard .v { font-size: var(--fs-h1); font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin-top: 4px; display: flex; align-items: center; gap: 8px; line-height: 1.25; min-height: 44px; }
 .acard .s { color: var(--text-faint); font-size: var(--fs-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

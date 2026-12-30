@@ -26,6 +26,9 @@ opens the page on that agent. Text is set in Onyx's type styles (`--fs-*`), the
 two display sizes of the headings aside, and each chart is drawn at its card's
 real width so its labels are too.
 
+Cost | Tokens stands at the right of the same bar while the charts are on screen:
+one switch for every chart that can count either, as in the app's top bar.
+
 ## Build and preview
 
 Needs Node.js 22.12 or newer (Astro's `engines`). From `site\`:
