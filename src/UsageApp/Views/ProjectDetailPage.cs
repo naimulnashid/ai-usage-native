@@ -42,7 +42,6 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
         var combined = project.Combined;
         var daily = project.Daily;
         var dated = daily.Where(d => Dates.IsDayKey(d.Date)).ToList();
-        var peak = daily.Count == 0 ? null : daily.Aggregate((best, d) => d.Combined.CostUsd > best.Combined.CostUsd ? d : best);
         var activeDays = daily.Count(d => d.Combined.CostUsd > 0);
         var avgPerDay = activeDays > 0 ? combined.CostUsd / activeDays : 0;
         var share = report.Global.Combined.CostUsd > 0 ? combined.CostUsd / report.Global.Combined.CostUsd * 100 : 0;
@@ -111,25 +110,25 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
         // ---- The overview's sections, in the overview's order --------------------
         // Same panels, same names, this project's data - so the two pages read
         // as one page at two scopes. What only a project has comes after.
-        UIElement? peakBox = null;
-        if (peak is not null)
+        UIElement? PeakDay(bool tokens)
         {
+            if (daily.MaxBy(d => tokens ? d.Combined.TotalTokens : d.Combined.CostUsd) is not { } peak) return null;
             var box = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
             var caption = Ui.Text("Peak day", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
             caption.HorizontalAlignment = HorizontalAlignment.Right;
             box.Children.Add(caption);
             var line = new TextBlock { FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Body), FontWeight = OnyxFonts.Weight(600), Foreground = OnyxTheme.TextBrush, HorizontalAlignment = HorizontalAlignment.Right };
             line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.DateLong(peak.Date) + " " });
-            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.Usd(peak.Combined.CostUsd), Foreground = OnyxTheme.AccentBrush });
+            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = tokens ? Format.Tokens(peak.Combined.TotalTokens) : Format.Usd(peak.Combined.CostUsd), Foreground = OnyxTheme.AccentBrush });
             box.Children.Add(line);
-            peakBox = box;
+            return box;
         }
-        var spend = Parts.SpendPanel(dated, daily, peakBox);
+        var spend = Parts.SpendPanel(ctx, dated, daily, PeakDay);
         Ui.Rise(spend, 100);
         page.Children.Add(spend);
-        if (project.Agents is { } shares) page.Children.Add(Parts.AgentPanel(shares, daily, DayRanges.Today(report), DayRange.All));
+        if (project.Agents is { } shares) page.Children.Add(Parts.AgentPanel(ctx, shares, daily, DayRanges.Today(report), DayRange.All));
 
-        page.Children.Add(OverviewPage.CostPanel(report, project.PerModel));
+        page.Children.Add(OverviewPage.CostPanel(ctx, report, project.PerModel));
 
         if (project.Activity is { } activity)
         {
@@ -139,7 +138,7 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
         page.Children.Add(OverviewPage.ActivityCard(ctx, report, daily, project.Id));
 
         var today = DayRanges.Today(report);
-        page.Children.Add(Parts.ModelPanel(daily, today, DayRange.All));
+        page.Children.Add(Parts.ModelPanel(ctx, daily, today, DayRange.All));
         page.Children.Add(Parts.RhythmPanels(daily, today, report.Coverage?.EarliestDate, report.Settings.WeekStartsOn, DayRange.All));
         page.Children.Add(OverviewPage.TokenPanel(meta, project.PerModel, combined));
 

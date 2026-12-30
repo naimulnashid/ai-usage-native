@@ -13,6 +13,7 @@ using UsageApp.Theme;
 using UsageApp.Views;
 using UsageCore;
 using UsageCore.Model;
+using UsageCore.View;
 using Windows.Graphics;
 
 namespace UsageApp;
@@ -465,13 +466,42 @@ public sealed partial class MainWindow : Window
         left.Children.Add(_heading);
         left.Children.Add(nav);
 
+        _measure = OnyxRedrawable.Of((redraw, _) =>
+        {
+            _redrawMeasure = redraw;
+            return Parts.MeasureSwitch(_ctx.Tokens, SetMeasure);
+        });
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        actions.Children.Add(_measure);
+        actions.Children.Add(_refresh);
+
         return new OnyxTopBar(left, SettingsButton(), choice =>
         {
             _settings.Theme = choice;
             _settings.Save();
             ApplyThemeChoice();
             SettingsChanged?.Invoke();
-        }, _refresh, _refreshMeta);
+        }, actions, _refreshMeta);
+    }
+
+    /// <summary>Cost | Tokens for every chart, shown only on pages with a chart that follows it.</summary>
+    private Border _measure = null!;
+    private Action _redrawMeasure = null!;
+
+    private void SetMeasure(bool tokens)
+    {
+        _ctx.Tokens = tokens;
+        _redrawMeasure();
+        // Stand-in cards redrawn alone would lose their skeleton and show invented figures.
+        if (_state.Current.Report is null) Rebuild(keepScroll: true);
+        else _ctx.RedrawMeasured();
+    }
+
+    private void UpdateMeasure()
+    {
+        var data = _state.Current;
+        var charts = data.Report is { } report ? !ReportState.IsEmpty(report) : data.Loading || data.Error is null;
+        _measure.Visibility = charts && _route.Kind != PageKind.Projects ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private ZoomBox _zoomBox = null!;
@@ -906,11 +936,12 @@ public sealed partial class MainWindow : Window
         {
             PageKind.Projects => new ProjectsPage(_ctx),
             PageKind.Project => new ProjectDetailPage(_ctx, _route.ProjectId ?? ""),
-            PageKind.Activity => new ActivityPage(_ctx, _route.ProjectId, _route.Tokens),
+            PageKind.Activity => new ActivityPage(_ctx, _route.ProjectId),
             _ => new OverviewPage(_ctx, _route.Prices),
         };
         try
         {
+            _ctx.ForgetMeasured();
             OnyxFocus.Keep(_pageHost, () => _pageHost.Content = _page.Build());
         }
         catch (Exception ex)
@@ -981,7 +1012,8 @@ public sealed partial class MainWindow : Window
         var kind = Enum.TryParse<PageKind>(parts[1], true, out var k) ? k : PageKind.Overview;
         var project = kind == PageKind.Project && parts.Length > 2 ? parts[2] : null;
         var scroll = double.TryParse(parts[^1], out var s) ? s : 0;
-        Navigate(new Route(kind, project, Tokens: parts.Contains("tokens")));
+        if (parts.Contains("tokens")) SetMeasure(true);
+        Navigate(new Route(kind, project));
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             _scroller.UpdateLayout();
@@ -1114,6 +1146,7 @@ public sealed partial class MainWindow : Window
             OnyxTopBar.Mark(tab, active);
         }
         UpdateCrumb();
+        UpdateMeasure();
         foreach (var (id, (button, label)) in _railItems)
         {
             var active = id == _state.Provider;

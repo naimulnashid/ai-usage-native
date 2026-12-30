@@ -76,30 +76,30 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
         if (Parts.ParseWarnings(ReportState.NoteworthyWarnings(report.Diagnostics.Warnings)) is { } warnings) page.Children.Add(warnings);
 
         // ---- Daily combined spend ---------------------------------------------
-        UIElement? largest = null;
-        if (report.Projects.FirstOrDefault() is { } top)
+        UIElement? Largest(bool tokens)
         {
+            if (report.Projects.MaxBy(p => tokens ? p.Combined.TotalTokens : p.Combined.CostUsd) is not { } top) return null;
             var box = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
             var caption = Ui.Text("Largest project", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
             caption.HorizontalAlignment = HorizontalAlignment.Right;
             box.Children.Add(caption);
             var line = new TextBlock { FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Body), FontWeight = OnyxFonts.Weight(600), Foreground = OnyxTheme.TextBrush, HorizontalAlignment = HorizontalAlignment.Right };
             line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = top.Name + " " });
-            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.Usd(top.Combined.CostUsd), Foreground = OnyxTheme.AccentBrush });
+            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = tokens ? Format.Tokens(top.Combined.TotalTokens) : Format.Usd(top.Combined.CostUsd), Foreground = OnyxTheme.AccentBrush });
             box.Children.Add(line);
             // It names a project, so it opens it (rulebook: ui, "Everything that names a thing links to it").
             Ui.Clickable(box, $"Largest project: open {top.Name}", () => ctx.Navigate(new Route(PageKind.Project, top.Id)));
             box.PointerEntered += (_, _) => line.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
             box.PointerExited += (_, _) => line.TextDecorations = Windows.UI.Text.TextDecorations.None;
-            largest = box;
+            return box;
         }
-        var spend = Parts.SpendPanel([.. daily.Where(d => Dates.IsDayKey(d.Date))], daily, largest);
+        var spend = Parts.SpendPanel(ctx, [.. daily.Where(d => Dates.IsDayKey(d.Date))], daily, Largest);
         Ui.Rise(spend, 100);
         page.Children.Add(spend);
-        if (report.Agents is { } shares) page.Children.Add(Parts.AgentPanel(shares, daily, DayRanges.Today(report), DayRange.Last30));
+        if (report.Agents is { } shares) page.Children.Add(Parts.AgentPanel(ctx, shares, daily, DayRanges.Today(report), DayRange.Last30));
 
         // ---- Cost by model -------------------------------------------------------
-        page.Children.Add(CostPanel(report, global.PerModel));
+        page.Children.Add(CostPanel(ctx, report, global.PerModel));
 
         // ---- Activity: the cards, the heat map, then the daily charts ----------
         page.Children.Add(Ui.SectionTitle("Activity"));
@@ -108,7 +108,7 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
 
         // By model right after the heat map (owner, 2026-12-16).
         var today = DayRanges.Today(report);
-        page.Children.Add(Parts.ModelPanel(daily, today));
+        page.Children.Add(Parts.ModelPanel(ctx, daily, today));
         page.Children.Add(Parts.RhythmPanels(daily, today, report.Coverage?.EarliestDate, report.Settings.WeekStartsOn, DayRange.Last30));
         page.Children.Add(ProjectPanel(report, today));
 
@@ -133,24 +133,33 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
     private const int MaxProjectBands = 8;
 
     /// <summary>
-    /// Daily spend by project: stacked areas, each project in its own colour,
+    /// Daily spend or tokens by project: stacked areas, each project in its own colour,
     /// over the last 30 days (the default), the last 90 or every day. Which
     /// projects get a band is decided over the days shown.
     /// </summary>
     private Border ProjectPanel(UsageReport report, string today)
     {
-        var body = new ContentControl
+        var range = DayRange.Last30;
+        var panel = Parts.ByMeasure(ctx, tokens =>
         {
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = ProjectChart(report, DayRange.Last30, today),
-        };
-        var picker = RangePicker.Create("Days shown in Daily spend by project", range => body.Content = ProjectChart(report, range, today), DayRange.Last30, RangePicker.ProjectRanges);
-        var panel = Ui.Panel("Daily spend by project", null, picker, body);
+            var title = tokens ? "Daily tokens by project" : "Daily spend by project";
+            var body = new ContentControl
+            {
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = ProjectChart(report, range, today, tokens),
+            };
+            var picker = RangePicker.Create($"Days shown in {title}", r =>
+            {
+                range = r;
+                body.Content = ProjectChart(report, r, today, tokens);
+            }, range, RangePicker.ProjectRanges);
+            return Ui.Panel(title, null, picker, body);
+        });
         Ui.Rise(panel, 65);
         return panel;
     }
 
-    private UIElement ProjectChart(UsageReport report, DayRange range, string today)
+    private UIElement ProjectChart(UsageReport report, DayRange range, string today, bool tokens)
     {
         var days = DayRanges.DaysIn(report.Daily, range, today);
         var index = days.Select((d, i) => (d.Date, i)).ToDictionary(x => x.Date, x => x.i, StringComparer.Ordinal);
@@ -162,11 +171,11 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
             var values = new double[days.Count];
             foreach (var day in p.Daily)
             {
-                if (index.TryGetValue(day.Date, out var i) && day.Combined.CostUsd > 0) values[i] = day.Combined.CostUsd;
+                if (index.TryGetValue(day.Date, out var i)) values[i] = Math.Max(0, tokens ? day.Combined.TotalTokens : day.Combined.CostUsd);
             }
-            return (Project: p, Values: values, Cost: values.Sum());
-        }).Where(x => x.Cost > 0).ToList();
-        var ranked = perProject.Where(x => !hidden.Contains(x.Project.Id)).OrderByDescending(x => x.Cost).ToList();
+            return (Project: p, Values: values, Total: values.Sum());
+        }).Where(x => x.Total > 0).ToList();
+        var ranked = perProject.Where(x => !hidden.Contains(x.Project.Id)).OrderByDescending(x => x.Total).ToList();
         var hiddenOnes = perProject.Where(x => hidden.Contains(x.Project.Id)).ToList();
         // As the donut does: at exactly one over the cap, Other would stand for one project.
         var collapse = hiddenOnes.Count > 0 || ranked.Count > MaxProjectBands + 1;
@@ -183,7 +192,7 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
         if (series.Count == 0) return Parts.NoDaysInRange(report.Daily, range);
 
         var stack = new StackPanel();
-        stack.Children.Add(ProjectStack.Chart([.. days.Select(d => d.Date)], series));
+        stack.Children.Add(ProjectStack.Chart([.. days.Select(d => d.Date)], series, tokens));
         stack.Children.Add(ProjectLegend(series));
         return stack;
     }
@@ -245,13 +254,17 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
         };
     }
 
-    /// <summary>The Cost by model panel, with where the rates came from. Shared with a project page.</summary>
-    internal static Border CostPanel(UsageReport report, IReadOnlyDictionary<string, UsageCell> perModel)
+    /// <summary>
+    /// The Cost by model panel, with where the rates came from; by tokens it
+    /// is Tokens by model, where no rate applies. Shared with a project page.
+    /// </summary>
+    internal static Border CostPanel(PageContext ctx, UsageReport report, IReadOnlyDictionary<string, UsageCell> perModel)
     {
         var rateNote = report.PricingLastVerified is { } verified
             ? $"Rates from {(report.PricingSource == "built-in" ? "the built-in rate card" : $"`{report.PricingSource}`")}, last verified {Format.DateStamp(verified)}."
             : null;
-        var panel = Ui.Panel("Cost by model", rateNote, null, Parts.CostChart(perModel));
+        var panel = Parts.ByMeasure(ctx, tokens =>
+            Ui.Panel(tokens ? "Tokens by model" : "Cost by model", tokens ? null : rateNote, null, Parts.ModelRanking(perModel, tokens)));
         Ui.Rise(panel, 140);
         return panel;
     }
@@ -267,9 +280,9 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
     /// <summary>
     /// The heat map, by spend or by tokens, with the week-on-week trend and
     /// Expand - to the agent's full history, or with a project id to that
-    /// project's. Shared with a project page.
+    /// project's.
     /// </summary>
-    internal static Border ActivityPanel(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId, bool tokens, UIElement measure)
+    private static Border ActivityPanel(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId, bool tokens)
     {
         // The last seven recorded days against the seven before them.
         double Of(DailyEntry d) => tokens ? d.Combined.TotalTokens : d.Combined.CostUsd;
@@ -295,27 +308,16 @@ public sealed class OverviewPage(PageContext ctx, bool toPrices = false) : IPage
         // Always offered, by the owner's choice: it used to appear only once
         // some day was older than the strip, a control that came and went.
         var expand = Ui.Button("Expand", padding: new Thickness(14, 5, 14, 5));
-        expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity, projectId, tokens));
-        return Ui.Panel(ActivityTitle(tokens), null, OnyxSwitch.Aside(trend, measure), HeatmapFigure.Recent(report, daily, expand, tokens));
+        expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity, projectId));
+        return Ui.Panel(ActivityTitle(tokens), null, trend, HeatmapFigure.Recent(report, daily, expand, tokens));
     }
 
     /// <summary>The spend heat map keeps its old name; the token one says what it counts.</summary>
     internal static string ActivityTitle(bool tokens) => tokens ? "Daily token activity" : "Daily activity";
 
-    /// <summary>
-    /// The heat map with a Cost | Tokens switch (rulebook: components; two
-    /// cards until 0.20.0). Cost is the default and not remembered; Expand
-    /// opens the full history in the measure shown. Shared with a project page.
-    /// </summary>
-    internal static Border ActivityCard(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId)
-    {
-        var tokens = false;
-        return OnyxRedrawable.Of((redraw, _) => ActivityPanel(ctx, report, daily, projectId, tokens, Parts.MeasureSwitch(tokens, t =>
-        {
-            tokens = t;
-            redraw();
-        }, "daily activity")));
-    }
+    /// <summary>The heat map in the measure the top bar's switch shows. Shared with a project page.</summary>
+    internal static Border ActivityCard(PageContext ctx, UsageReport report, List<DailyEntry> daily, string? projectId) =>
+        Parts.ByMeasure(ctx, tokens => ActivityPanel(ctx, report, daily, projectId, tokens));
 
     public static UIElement ErrorView(UsageCore.ProviderMeta meta, string error)
     {

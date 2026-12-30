@@ -541,7 +541,7 @@ function drawCards(d) {
 }
 
 const heatExpanded = { spend: false, tokens: false };
-/** Cost | Tokens on the heat map, as in the app: cost first, not remembered. */
+/** Cost | Tokens on the heat map: cost first, not remembered. The app has one switch for every chart. */
 let heatMode = 'spend';
 /** Daily activity (spend) or Daily token activity: the same strip, counting a different thing. */
 function drawHeat(d, measure = 'spend') {

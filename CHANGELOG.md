@@ -3,6 +3,14 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.27.0 - 2026-12-30
+
+- **One Cost | Tokens switch for every chart**, in the top bar. It was on two charts
+  only; now daily spend, the ranking by model and the charts by project and by agent
+  count tokens too. It stays as you move between pages, and each launch opens on Cost.
+- **Hover a score card to see what its figure counts.** The info icons on the cards are
+  gone, the explanations are shorter, and the icons no longer change colour.
+
 ## 0.26.17 - 2026-12-29
 
 - **The keyboard stays where it was when a page is built again**: new data arriving

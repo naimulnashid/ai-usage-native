@@ -258,8 +258,13 @@ public static partial class ReportMerge
             .Select(g =>
             {
                 var daily = new Dictionary<string, double>(StringComparer.Ordinal);
-                foreach (var day in g.SelectMany(p => p.Daily)) daily[day.Date] = daily.GetValueOrDefault(day.Date) + day.Combined.CostUsd;
-                return new AgentShare { Provider = g.Key, Combined = Sum(g.Select(p => p.Cell)), DailyCost = daily };
+                var tokens = new Dictionary<string, long>(StringComparer.Ordinal);
+                foreach (var day in g.SelectMany(p => p.Daily))
+                {
+                    daily[day.Date] = daily.GetValueOrDefault(day.Date) + day.Combined.CostUsd;
+                    tokens[day.Date] = tokens.GetValueOrDefault(day.Date) + day.Combined.TotalTokens;
+                }
+                return new AgentShare { Provider = g.Key, Combined = Sum(g.Select(p => p.Cell)), DailyCost = daily, DailyTokens = tokens };
             })
             .ToList();
 

@@ -138,6 +138,11 @@ public class ReportMergeTests
         Assert.Equal(3, merged.Activity.Sessions);
         Assert.Equal("gpt-5.6-sol", merged.Activity.FavoriteModel);
         Assert.Equal([ProviderId.Claude, ProviderId.Codex], merged.Agents!.Select(a => a.Provider));
+
+        // What the by-agent chart stacks, in either measure, is each agent's own days.
+        Assert.Equal([4.0, 7.0], merged.Agents!.Select(a => Math.Round(a.DailyCost.Values.Sum(), 9)));
+        Assert.Equal([400L, 700L], merged.Agents!.Select(a => a.DailyTokens.Values.Sum()));
+        Assert.Equal(200, merged.Agents![1].DailyTokens["2026-11-18"]);
     }
 
     [Fact]

@@ -25,7 +25,11 @@ public static class OnyxSwitch
     /// <see cref="OnyxRedrawable.Of"/>. Each option's <c>Name</c> is its
     /// automation name, and is how the redrawn card hands the keyboard back.
     /// </summary>
-    public static Border Of(IReadOnlyList<(string Key, string Label, string Glyph, string Name)> options, string current, Action<string> changed)
+    /// <param name="bar">
+    /// In the top bar, for a whole page's charts: a rectangle as tall as the
+    /// bar's buttons, since nothing there is a pill (rulebook: ui, "Navigation" 4).
+    /// </param>
+    public static Border Of(IReadOnlyList<(string Key, string Label, string Glyph, string Name)> options, string current, Action<string> changed, bool bar = false)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         for (var i = 0; i < options.Count; i++)
@@ -43,14 +47,15 @@ public static class OnyxSwitch
             var option = new Button
             {
                 Content = content,
-                Padding = new Thickness(12, 4, 12, 4),
+                Padding = bar ? new Thickness(12, 0, 12, 0) : new Thickness(12, 4, 12, 4),
                 MinWidth = 0,
                 MinHeight = 0,
                 Background = OnyxTheme.TransparentBrush,
                 BorderThickness = new Thickness(0),
-                VerticalAlignment = VerticalAlignment.Center,
+                VerticalAlignment = bar ? VerticalAlignment.Stretch : VerticalAlignment.Center,
             };
-            Pill(option);
+            if (bar) option.CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm);
+            else Pill(option);
             foreach (var state in new[] { "PointerOver", "Pressed" })
             {
                 option.Resources[$"ButtonBackground{state}"] = OnyxTheme.TransparentBrush;
@@ -78,7 +83,12 @@ public static class OnyxSwitch
             Padding = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Pill(outline);
+        if (bar)
+        {
+            outline.Height = OnyxTopBar.ControlSize;
+            outline.CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm);
+        }
+        else Pill(outline);
         return outline;
     }
 

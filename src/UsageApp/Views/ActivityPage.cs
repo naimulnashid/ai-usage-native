@@ -13,7 +13,7 @@ namespace UsageApp.Views;
 /// the cells smaller. For the agent (from the overview) or, with a project id,
 /// for one project (from its page) - the same page at two scopes.
 /// </summary>
-public sealed class ActivityPage(PageContext ctx, string? projectId = null, bool tokens = false) : IPage
+public sealed class ActivityPage(PageContext ctx, string? projectId = null) : IPage
 {
     public Route Back { get; } = projectId is null ? new(PageKind.Overview) : new(PageKind.Project, projectId);
 
@@ -43,21 +43,13 @@ public sealed class ActivityPage(PageContext ctx, string? projectId = null, bool
 
         var daily = project?.Daily ?? report.Daily;
         var from = HeatmapFigure.EarliestActiveDate(daily);
-        // Opens in the measure it was expanded from, and switches here too, as
-        // the strip does (the switch was left behind on the overview until 0.21.0).
-        var measure = tokens;
-        var card = OnyxRedrawable.Of((redraw, _) =>
+        var card = Parts.ByMeasure(ctx, tokens =>
         {
             UIElement body = from is null
                 ? Ui.Text("No dated activity found.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush)
-                : HeatmapFigure.Expanded(report, daily, $"since {Format.DateStamp(from)}", measure);
-            var title = OverviewPage.ActivityTitle(measure);
-            var swap = Parts.MeasureSwitch(measure, t =>
-            {
-                measure = t;
-                redraw();
-            }, "daily activity");
-            return Ui.Panel(project is null ? title : $"{title} · {project.Name}", null, OnyxSwitch.Aside(swap), body, titleIsPage: true);
+                : HeatmapFigure.Expanded(report, daily, $"since {Format.DateStamp(from)}", tokens);
+            var title = OverviewPage.ActivityTitle(tokens);
+            return Ui.Panel(project is null ? title : $"{title} · {project.Name}", null, null, body, titleIsPage: true);
         });
         card.Margin = new Thickness(0, 16, 0, 22);
         page.Children.Add(card);

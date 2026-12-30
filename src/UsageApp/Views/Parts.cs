@@ -167,26 +167,35 @@ public static class Parts
     }
 
     /// <summary>
-    /// Daily spend by agent: the project chart's stacked areas, one band per
+    /// Daily spend or tokens by agent: the project chart's stacked areas, one band per
     /// agent in its own accent, largest at the bottom. Range 30 / 90 / all, as
     /// Daily spend by project.
     /// </summary>
-    public static Border AgentPanel(IReadOnlyList<AgentShare> shares, List<DailyEntry> daily, string today, DayRange initial)
+    public static Border AgentPanel(PageContext ctx, IReadOnlyList<AgentShare> shares, List<DailyEntry> daily, string today, DayRange initial)
     {
-        var body = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = AgentChart(shares, daily, initial, today) };
-        var picker = RangePicker.Create("Days shown in Daily spend by agent", range => body.Content = AgentChart(shares, daily, range, today), initial, RangePicker.ProjectRanges);
-        var panel = Ui.Panel("Daily spend by agent",
-            "Not alike: Claude Code's figure is an estimate at per-token rates, Codex's and Antigravity's what the same tokens would cost through each model's API.",
-            picker, body);
+        var range = initial;
+        var panel = ByMeasure(ctx, tokens =>
+        {
+            var title = tokens ? "Daily tokens by agent" : "Daily spend by agent";
+            var body = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = AgentChart(shares, daily, range, today, tokens) };
+            var picker = RangePicker.Create($"Days shown in {title}", r =>
+            {
+                range = r;
+                body.Content = AgentChart(shares, daily, r, today, tokens);
+            }, range, RangePicker.ProjectRanges);
+            return Ui.Panel(title,
+                tokens ? null : "Not alike: Claude Code's figure is an estimate at per-token rates, Codex's and Antigravity's what the same tokens would cost through each model's API.",
+                picker, body);
+        });
         Ui.Rise(panel, 80);
         return panel;
     }
 
-    private static UIElement AgentChart(IReadOnlyList<AgentShare> shares, List<DailyEntry> daily, DayRange range, string today)
+    private static UIElement AgentChart(IReadOnlyList<AgentShare> shares, List<DailyEntry> daily, DayRange range, string today, bool tokens)
     {
         var days = DayRanges.DaysIn(daily, range, today).Where(d => Dates.IsDayKey(d.Date)).ToList();
         var bands = shares
-            .Select(a => (a.Provider, Values: days.Select(d => Math.Max(0, a.DailyCost.GetValueOrDefault(d.Date))).ToArray()))
+            .Select(a => (a.Provider, Values: days.Select(d => Math.Max(0, tokens ? a.DailyTokens.GetValueOrDefault(d.Date) : a.DailyCost.GetValueOrDefault(d.Date))).ToArray()))
             .Where(x => x.Values.Sum() > 0)
             .OrderByDescending(x => x.Values.Sum())
             .ToList();
@@ -194,7 +203,7 @@ public static class Parts
         if (series.Count == 0) return NoDaysInRange(daily, range);
 
         var stack = new StackPanel();
-        stack.Children.Add(ProjectStack.Chart([.. days.Select(d => d.Date)], series));
+        stack.Children.Add(ProjectStack.Chart([.. days.Select(d => d.Date)], series, tokens));
         var legend = new CenteredWrapPanel { HorizontalSpacing = 10, VerticalSpacing = 8 };
         foreach (var (s, (provider, _)) in series.Zip(bands))
         {
@@ -365,52 +374,68 @@ public static class Parts
     /// </summary>
     public const double SpendTrendFactor = 3.5;
 
-    /// <summary>The smallest share of the priced spend that Cost by model draws (0.1%).</summary>
+    /// <summary>
+    /// The same for tokens, which swing less than spend. Measured on the
+    /// owner's history (2026-12-30): 3 marks one day in 9 to 26, where 3.5
+    /// marked none on All agents and 2.5 one in 6 to 11.
+    /// </summary>
+    public const double TokenTrendFactor = 3;
+
+    /// <summary>The smallest share of the priced spend, or of the tokens, that the ranking by model draws (0.1%).</summary>
     public const double CostChartMinShare = 0.001;
 
     /// <summary>
-    /// Daily combined spend: Onyx's trend line over every day from the first
+    /// Daily combined spend or tokens: Onyx's trend line over every day from the first
     /// to the last, idle days at zero, the days well above trend dotted and
     /// counted in the subtitle. Shared by the overview and a project page.
     /// </summary>
-    public static Border SpendPanel(IReadOnlyList<DailyEntry> dated, IReadOnlyList<DailyEntry> daily, UIElement? right)
+    /// <param name="callout">The figure at the right of the head, in the measure shown.</param>
+    public static Border SpendPanel(PageContext ctx, IReadOnlyList<DailyEntry> dated, IReadOnlyList<DailyEntry> daily, Func<bool, UIElement?> callout) =>
+        ByMeasure(ctx, tokens => TrendPanel(dated, daily, tokens, callout(tokens)));
+
+    private static Border TrendPanel(IReadOnlyList<DailyEntry> dated, IReadOnlyList<DailyEntry> daily, bool tokens, UIElement? right)
     {
-        if (dated.Count == 0) return Ui.Panel("Daily combined spend", null, right, NoDaysInRange(daily, DayRange.All));
+        var title = tokens ? "Daily combined tokens" : "Daily combined spend";
+        var factor = tokens ? TokenTrendFactor : SpendTrendFactor;
+        if (dated.Count == 0) return Ui.Panel(title, null, right, NoDaysInRange(daily, DayRange.All));
         var byDate = dated.ToDictionary(d => d.Date);
         var keys = dated.Select(d => d.Date).Order(StringComparer.Ordinal).ToList();
         var days = new List<DayPoint>();
         for (var day = Dates.ToDate(keys[0]); day <= Dates.ToDate(keys[^1]); day = day.AddDays(1))
         {
             var key = Dates.ToKey(day);
-            days.Add(new DayPoint(key, byDate.TryGetValue(key, out var e) ? e.Combined.CostUsd : 0));
+            days.Add(new DayPoint(key, byDate.TryGetValue(key, out var e) ? tokens ? e.Combined.TotalTokens : e.Combined.CostUsd : 0));
         }
-        var threshold = Charts.AboveTrendThreshold(days, SpendTrendFactor);
+        var threshold = Charts.AboveTrendThreshold(days, factor);
         var above = days.Count(d => Charts.IsAboveTrend(d.Value, threshold));
-        var chart = new TrendChart(days, v => Format.Usd(v), Format.DateLong, Format.UsdTick, Format.DateShort, SpendTrendFactor,
+        var chart = new TrendChart(days, tokens ? Format.Tokens : v => Format.Usd(v), Format.DateLong, tokens ? Format.TokensTick : Format.UsdTick, Format.DateShort, factor,
             details: d => byDate.TryGetValue(d.Date, out var e)
-                ? new TooltipDetail([new TooltipRow("Tokens", Format.Tokens(e.Combined.TotalTokens)), new TooltipRow("Runtime", Format.Duration(e.Combined.RuntimeSeconds))])
+                ? new TooltipDetail([tokens ? new TooltipRow("Cost", Format.Usd(e.Combined.CostUsd)) : new TooltipRow("Tokens", Format.Tokens(e.Combined.TotalTokens)), new TooltipRow("Runtime", Format.Duration(e.Combined.RuntimeSeconds))])
                 : null);
-        return Ui.Panel("Daily combined spend", above == 0 ? null : $"{above} {(above == 1 ? "day" : "days")} well above trend", right, chart);
+        return Ui.Panel(title, above == 0 ? null : $"{above} {(above == 1 ? "day" : "days")} well above trend", right, chart);
     }
 
     /// <summary>
-    /// Cost by model: Onyx's ranking, each model in its own shade, dearest
-    /// first. An unpriced model has no cost to rank; the Model prices table
+    /// Cost or tokens by model: Onyx's ranking, each model in its own shade,
+    /// largest first. An unpriced model has no cost to rank; the Model prices table
     /// and the notice above flag it. A model under <see cref="CostChartMinShare"/>
     /// of the priced spend is left out (owner's request, 2026-12-15): its bar is
     /// a hairline, and the Token detail table below still lists it.
     /// </summary>
-    public static UIElement CostChart(IReadOnlyDictionary<string, UsageCell> perModel)
+    public static UIElement ModelRanking(IReadOnlyDictionary<string, UsageCell> perModel, bool tokens)
     {
-        var priced = perModel.Where(kv => !kv.Value.Unpriced && kv.Value.CostUsd > 0).ToList();
-        var total = priced.Sum(kv => kv.Value.CostUsd);
-        var bars = priced.Where(kv => kv.Value.CostUsd >= total * CostChartMinShare)
-            .Select(kv => new RankBar(kv.Key, Format.Model(kv.Key), kv.Value.CostUsd, AgentTheme.ModelHex(kv.Key)))
+        double Of(UsageCell c) => tokens ? c.TotalTokens : c.Unpriced ? 0 : c.CostUsd;
+        var counted = perModel.Where(kv => Of(kv.Value) > 0).ToList();
+        var total = counted.Sum(kv => Of(kv.Value));
+        var bars = counted.Where(kv => Of(kv.Value) >= total * CostChartMinShare)
+            .Select(kv => new RankBar(kv.Key, Format.Model(kv.Key), Of(kv.Value), AgentTheme.ModelHex(kv.Key)))
             .ToList();
         if (bars.Count == 0) return Ui.Text("No model usage found.", TextStyle.Small, 400, OnyxTheme.TextFaintBrush);
         // Wide enough for the longest name ("auto-review (5.3 Codex)"), capped so the bars keep most of the card.
         var labelWidth = Math.Clamp(bars.Max(b => ChartKit.MeasureText(b.Name)) + 16, 140, 280);
-        return new RankChart(bars, v => Format.Usd(v), Format.UsdTick, labelWidth, whole: "the priced spend");
+        return tokens
+            ? new RankChart(bars, Format.Tokens, Format.TokensTick, labelWidth, whole: "all tokens")
+            : new RankChart(bars, v => Format.Usd(v), Format.UsdTick, labelWidth, whole: "the priced spend");
     }
 
     /// <summary>What a daily chart says when its window holds nothing.</summary>
@@ -478,17 +503,14 @@ public static class Parts
     public static string ModelTitle(bool tokens) => tokens ? "Daily tokens by model" : "Daily spend by model";
 
     /// <summary>
-    /// Daily spend or tokens by model: one card with a Cost | Tokens switch
-    /// (rulebook: components; two cards until 0.20.0), right after the heat
-    /// map. Cost is the default and the choice is not remembered. The range
-    /// carries over a switch; the switch redraws this card alone.
+    /// Daily spend or tokens by model, right after the heat map. The range
+    /// carries over a switch of measure.
     /// </summary>
     /// <param name="initial">The range it opens on: 30 days on the overview, every day on a project page.</param>
-    public static Border ModelPanel(IReadOnlyList<DailyEntry> daily, string today, DayRange initial = DayRange.Last30)
+    public static Border ModelPanel(PageContext ctx, IReadOnlyList<DailyEntry> daily, string today, DayRange initial = DayRange.Last30)
     {
-        var tokens = false;
         var range = initial;
-        return OnyxRedrawable.Of((redraw, _) =>
+        return ByMeasure(ctx, tokens =>
         {
             var title = ModelTitle(tokens);
             var body = new ContentControl
@@ -501,20 +523,31 @@ public static class Parts
                 range = r;
                 body.Content = StackedWithLegend(daily, r, today, spend: !tokens, animate: true);
             }, range);
-            return Ui.Panel(title, StackedNote, OnyxSwitch.Aside(MeasureSwitch(tokens, t =>
-            {
-                tokens = t;
-                redraw();
-            }, "daily use by model"), picker), body);
+            return Ui.Panel(title, StackedNote, picker, body);
         });
     }
 
     /* ------------------------------------------------------------ Switches */
 
-    /// <summary>Cost | Tokens, for a chart that can count either (Onyx's <see cref="OnyxSwitch"/>).</summary>
-    public static Border MeasureSwitch(bool tokens, Action<bool> changed, string chart) =>
-        OnyxSwitch.Of([("cost", "Cost", "\uE8C7", $"Show {chart} as cost"), ("tokens", "Tokens", "\uE8EF", $"Show {chart} as tokens")],
-            tokens ? "tokens" : "cost", k => changed(k == "tokens"));
+    /// <summary>
+    /// Cost | Tokens, in the top bar: one switch for every chart that can
+    /// count either (rulebook: components, "Charts"; a switch on two of the
+    /// charts until 0.27.0).
+    /// </summary>
+    public static Border MeasureSwitch(bool tokens, Action<bool> changed) =>
+        OnyxSwitch.Of([("cost", "Cost", "\uE8C7", "Show the charts as cost"), ("tokens", "Tokens", "\uE8EF", "Show the charts as tokens")],
+            tokens ? "tokens" : "cost", k => changed(k == "tokens"), bar: true);
+
+    /// <summary>
+    /// A card that follows the switch: <paramref name="build"/> makes it for
+    /// cost or tokens, and a switch redraws it alone, so the page neither
+    /// scrolls nor rises again. Keep a range outside <paramref name="build"/>.
+    /// </summary>
+    public static Border ByMeasure(PageContext ctx, Func<bool, UIElement> build) => OnyxRedrawable.Of((redraw, first) =>
+    {
+        if (first) ctx.OnMeasure(redraw);
+        return build(ctx.Tokens);
+    });
 
     /* ------------------------------------------------------------ Notices */
 

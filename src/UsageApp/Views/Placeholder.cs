@@ -116,6 +116,7 @@ public static class Placeholder
             share.Combined.CostUsd += day.CostUsd * part;
             share.Combined.TotalTokens += (long)(day.TotalTokens * part);
             share.DailyCost[date] = day.CostUsd * part;
+            share.DailyTokens[date] = (long)(day.TotalTokens * part);
         }
     }
 

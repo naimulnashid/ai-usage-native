@@ -329,7 +329,7 @@ public sealed class ProjectSummary
     public List<ProjectSource>? Sources { get; init; }
 }
 
-/// <summary>One agent's part of a combined total: its usage and its spend per day.</summary>
+/// <summary>One agent's part of a combined total: its usage, and its spend and tokens per day.</summary>
 public sealed class AgentShare
 {
     public required ProviderId Provider { get; init; }
@@ -337,6 +337,9 @@ public sealed class AgentShare
 
     /// <summary>Spend per day key, for the "by agent" chart.</summary>
     public Dictionary<string, double> DailyCost { get; init; } = new(StringComparer.Ordinal);
+
+    /// <summary>Tokens per day key, for the same chart by tokens.</summary>
+    public Dictionary<string, long> DailyTokens { get; init; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>An agent's own project that a combined project was built from.</summary>

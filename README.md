@@ -288,12 +288,11 @@ Antigravity reads no such variable, so the app has its own:
   picker with a hex field), else its logo's dominant colour with the logo's
   background left out, else one from a fixed palette. Click a donut slice or a
   legend row to open that project.
-- **Cost | Tokens**: Daily activity and Daily spend by model, on the overview
-  and on each project's page, each have a switch that counts tokens instead of
-  spend; Cost is shown first each time. Rates fall over time, so a day of the
-  same work costs less later; tokens show how much was done, cache reads
-  included. The heat map's **Expand** opens its full history in the measure
-  shown, with the same switch there.
+- **Cost | Tokens**, in the top bar, switches every chart that can count either:
+  the daily ones, the heat map and its full history (**Expand**), and the ranking
+  by model, on the overview and on each project's page. It holds from page to
+  page, and each launch opens on Cost. Rates fall over time, so a day of the same
+  work costs less later; tokens show how much was done, cache reads included.
 - **By day of week** and **By time of day**, side by side after Daily spend by
   model on the overview and on each project's page: the average runtime of each day
   of the week, and of each four-hour block of the day, so you can see which
@@ -484,4 +483,5 @@ unmodified, except Antigravity's: Google ships only an app icon, so
 `antigravity.png` is its glyph alone, lifted off the icon's white tile. The app
 shows PNG renderings of the SVGs, from `src/UsageApp/Assets/Marks`. This
 project is not affiliated with or endorsed by any of them. Geist is © Vercel, under the SIL Open Font License
-(`src/UsageApp/Assets/Fonts/OFL.txt`).
+(`src/UsageApp/Assets/Fonts/OFL.txt`). The score cards' icons are
+[Lucide](https://lucide.dev)'s (`src/UsageApp/Assets/Lucide-LICENSE.txt`).
