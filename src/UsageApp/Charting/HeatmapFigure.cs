@@ -65,8 +65,9 @@ public static class HeatmapFigure
         var format = Formatter(tokens);
         var block = Heatmap.Recent(Values(daily, today, tokens), today, first);
         var root = new StackPanel();
-        root.Children.Add(new HeatmapView(block, block.Peak, format, Format.DateLong, first));
-        root.Children.Add(HeatmapView.Legend(Summary(format(block.Total), block.ActiveDays, "in the last 6 months"), expand));
+        var key = new HeatmapKey([block], block.Peak, format);
+        root.Children.Add(new HeatmapView(block, key, Format.DateLong, first, details: Details(daily, tokens), today: today));
+        root.Children.Add(HeatmapView.Legend(key, Summary(format(block.Total), block.ActiveDays, "in the last 6 months"), expand));
         return root;
     }
 
@@ -77,7 +78,8 @@ public static class HeatmapFigure
         var first = FirstDay(report.Settings.WeekStartsOn);
         var format = Formatter(tokens);
         var blocks = Heatmap.Expanded(Values(daily, today, tokens), today, first);
-        var peak = blocks.Max(b => b.Peak);
+        var key = new HeatmapKey(blocks, blocks.Max(b => b.Peak), format);
+        var details = Details(daily, tokens);
         var root = new StackPanel();
         for (var i = 0; i < blocks.Count; i++)
         {
@@ -85,11 +87,30 @@ public static class HeatmapFigure
             var label = Ui.Text($"{Heatmap.BlockLabel(blocks[i])} · {format(blocks[i].Total)}", TextStyle.Small, 560, OnyxTheme.TextDimBrush, numeric: true);
             label.Margin = new Thickness(7, 0, 0, 0);
             holder.Children.Add(label);
-            holder.Children.Add(new HeatmapView(blocks[i], peak, format, Format.DateLong, first));
+            holder.Children.Add(new HeatmapView(blocks[i], key, Format.DateLong, first, details: details, today: today));
             root.Children.Add(holder);
         }
-        root.Children.Add(HeatmapView.Legend(Summary(format(blocks.Sum(b => b.Total)), blocks.Sum(b => b.ActiveDays), since)));
+        root.Children.Add(HeatmapView.Legend(key, Summary(format(blocks.Sum(b => b.Total)), blocks.Sum(b => b.ActiveDays), since)));
         return root;
+    }
+
+    /// <summary>Under a day's figure: the other measure, and the model most of the shown one went to.</summary>
+    private static Func<string, TooltipDetail?> Details(IReadOnlyList<DailyEntry> daily, bool tokens)
+    {
+        var byDate = daily.Where(d => Dates.IsDayKey(d.Date)).ToDictionary(d => d.Date);
+        return iso =>
+        {
+            if (!byDate.TryGetValue(iso, out var day) || !DayRanges.IsActive(day)) return null;
+            List<TooltipRow> rows = [tokens ? new("Cost", Format.Usd(day.Combined.CostUsd)) : new("Tokens", Format.Tokens(day.Combined.TotalTokens))];
+            double Of(UsageCell cell) => tokens ? cell.TotalTokens : cell.CostUsd;
+            if (Of(day.Combined) > 0 && day.PerModel.Count > 0)
+            {
+                var top = day.PerModel.OrderByDescending(m => Of(m.Value)).ThenBy(m => m.Key, StringComparer.Ordinal).First();
+                rows.Add(new(Format.Model(top.Key), tokens ? Format.Tokens(top.Value.TotalTokens) : Format.Usd(top.Value.CostUsd),
+                    Charts.FormatShare(Charts.ShareOf(Of(top.Value), Of(day.Combined)))));
+            }
+            return new TooltipDetail(rows);
+        };
     }
 
     private static string Summary(string total, int days, string suffix) =>

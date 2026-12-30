@@ -3,6 +3,13 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.28.0 - 2026-12-30
+
+- **The heat map answers questions.** Hover a square of its legend and only the days in that range
+  stay bright, with how many there are; click it to keep them lit.
+- **Each day's tooltip shows both its cost and its tokens, and the model most of it went to.**
+- Today is outlined, and the arrow keys move from day to day.
+
 ## 0.27.2 - 2026-12-30
 
 - **One changed setting can no longer reset the others.** When the settings file could not be

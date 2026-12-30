@@ -77,6 +77,16 @@
 .hm-month { white-space: nowrap; overflow: visible; line-height: 1.6; }
 .hm-day { align-self: center; line-height: 1; }
 .hm-cell { aspect-ratio: 1; border-radius: 3px; }
+/* Lit from the legend: the step's days stay, the rest step back. The entry's own opacity has to let go first. */
+.hm-lit .hm-cell { animation: none; opacity: 0.15; }
+.hm-lit .hm-cell.on { opacity: 1; }
+.hm-cell { transition: opacity 140ms; }
+.hm-cell.today { box-shadow: 0 0 0 2px var(--accent-bright); }
+.hm-squares { display: inline-flex; gap: 3px; }
+.hm-squares button { width: 13px; height: 13px; padding: 0; border: 0; border-radius: 3px; cursor: pointer; transition: transform 140ms; }
+.hm-squares button.on { transform: scale(1.22); box-shadow: 0 0 0 1.5px var(--text); }
+.hm-squares button[aria-pressed='true']:not(.on) { box-shadow: 0 0 0 1.5px var(--accent-bright); }
+.hm-foot > span:first-child { font-variant-numeric: tabular-nums; }
 .hm-block-label { font-size: var(--fs-caption); color: var(--text-dim); margin: 14px 0 4px; }
 .hm-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: var(--fs-caption); color: var(--text-faint); }
 .hm-scale { display: inline-flex; align-items: center; gap: 3px; }
@@ -221,6 +231,7 @@ tbody tr.lifted td { background: var(--surface-inset); }
   box-shadow: var(--shadow-pop);
 }
 .tip b { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+.tip .tip-value { display: block; color: var(--accent-bright); font-weight: 650; font-size: var(--fs-small); }
 .tip .row { display: flex; align-items: center; gap: 6px; }
 .tip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 
