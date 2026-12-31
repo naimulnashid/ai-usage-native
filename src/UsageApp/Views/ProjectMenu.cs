@@ -23,10 +23,12 @@ public sealed class ProjectMenu(PageContext ctx, Action rebuild, Action<string>?
     /// <param name="own">The merges and names set in the app, which are the
     /// ones it can undo; <c>projects.json</c>'s are edited there.</param>
     public Button Create(ProviderMeta meta, ProjectSummary project, bool isHidden, (string Hex, ProjectColorSource Source) color,
-        List<ProjectSummary> all, ProjectConfig own)
+        List<ProjectSummary> all, ProjectConfig own, bool onPage = false)
     {
         var dots = new FontIcon { Glyph = "", FontSize = 14, Foreground = OnyxTheme.TextFaintBrush };
-        var button = new Button
+        // The page's own button is outlined; one of many on the cards is plain
+        // (rulebook: ui, "Navigation" 11).
+        var button = onPage ? Parts.PageButton("\uE712", $"Options for {project.Name}") : new Button
         {
             Content = dots,
             Width = 30,
@@ -38,9 +40,12 @@ public sealed class ProjectMenu(PageContext ctx, Action rebuild, Action<string>?
             BorderBrush = OnyxTheme.TransparentBrush,
             CornerRadius = new CornerRadius(7),
         };
-        OnyxCursor.Hand(button);
-        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
-        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
+        if (!onPage)
+        {
+            OnyxCursor.Hand(button);
+            button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+            button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
+        }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Options for {project.Name}");
 
         var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };

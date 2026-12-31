@@ -19,6 +19,8 @@ namespace UsageApp.Views;
 /// </summary>
 public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
 {
+    private const string BackTo = "All projects";
+
     public Route Back { get; } = new(PageKind.Projects);
 
     public UIElement Build()
@@ -26,7 +28,6 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
         var meta = ctx.State.Meta;
         var data = ctx.State.Current;
         var page = new StackPanel { Padding = new Thickness(0, 26, 0, 0) };
-        page.Children.Add(Ui.Link("← All projects", () => ctx.Navigate(Back)));
 
         if (data.Report is null && data.Error is not null && !data.Loading) return OverviewPage.ErrorView(meta, data.Error);
         var report = Placeholder.Real(data.Report) ?? Placeholder.Report(meta.Id, projectId);
@@ -35,6 +36,7 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
         {
             var notice = Parts.Notice(Ui.Paragraph($"Project not found. No project with id `{projectId}` in the current scan.", OnyxTheme.TextDimBrush));
             notice.Margin = new Thickness(0, 16, 0, 22);
+            page.Children.Add(Parts.BackButton(BackTo, () => ctx.Navigate(Back)));
             page.Children.Add(notice);
             return page;
         }
@@ -47,60 +49,30 @@ public sealed class ProjectDetailPage(PageContext ctx, string projectId) : IPage
         var share = report.Global.Combined.CostUsd > 0 ? combined.CostUsd / report.Global.Combined.CostUsd * 100 : 0;
 
         // ---- Headline -----------------------------------------------------------
-        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 26) };
-        // A Grid, so a long name is ellipsised before the menu, never under it.
-        var nameRow = new Grid { ColumnSpacing = 16 };
-        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        nameRow.Children.Add(ProjectLogoView.Create(project.Name, ctx.Logos.PathFor(meta.Id, project.Name), 52));
-        var nameLine = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-        nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        nameLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var title = Ui.Text(project.Name, TextStyle.H1, 640, spacing: -0.025);
-        Ui.SetTip(title, project.Name);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        nameLine.Children.Add(title);
+        // The name is on the page, above a card of figures alone, as in Data
+        // Usage and Screen Time (the owner, 2026-12-31); it was in the card.
         var isHidden = ctx.State.Hidden.For(meta.Id).Contains(project.Id);
-        if (isHidden)
-        {
-            var pill = Ui.Pill("Hidden", OnyxTheme.TextDimBrush, OnyxTheme.BorderStrongBrush);
-            pill.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(pill, 1);
-            nameLine.Children.Add(pill);
-        }
-        Grid.SetColumn(nameLine, 1);
-        nameRow.Children.Add(nameLine);
-        // The card's own menu. Merging takes this project off the report, so
-        // the page moves on to the one it was merged into.
+        // Merging takes this project off the report, so the page moves on to
+        // the one it was merged into.
         var menu = new ProjectMenu(ctx, ctx.Redraw, target => ctx.Navigate(new Route(PageKind.Project, target)))
-            .Create(meta, project, isHidden, ctx.Colors.For(meta.Id, report.Projects)[project.Id], report.Projects, ProjectSettings.Load(meta.Id));
-        menu.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(menu, 2);
-        nameRow.Children.Add(menu);
-        head.Children.Add(nameRow);
-        var path = Ui.Text(project.Cwd ?? project.Id, TextStyle.Small, 400, OnyxTheme.TextFaintBrush, wrap: true);
-        path.Margin = new Thickness(0, 6, 0, 0);
-        head.Children.Add(path);
-        if (project.MergedFrom.Count > 0)
-        {
-            var merged = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            merged.Children.Add(Ui.Paragraph("Includes usage merged from " + string.Join(", ", project.MergedFrom.Select(m => $"`{m}`")), OnyxTheme.TextDimBrush));
-            merged.Children.Add(Ui.InfoTip("About merged projects", meta.IsCombined
+            .Create(meta, project, isHidden, ctx.Colors.For(meta.Id, report.Projects)[project.Id], report.Projects, ProjectSettings.Load(meta.Id), onPage: true);
+        var pill = isHidden ? Ui.Pill("Hidden", OnyxTheme.TextDimBrush, OnyxTheme.BorderStrongBrush) : null;
+        if (pill is not null) pill.VerticalAlignment = VerticalAlignment.Center;
+        var merged = project.MergedFrom.Count == 0 ? null : Ui.InfoTip("Merged projects",
+            $"Includes usage merged from {string.Join(", ", project.MergedFrom)}.\n\n" + (meta.IsCombined
                 ? "All agents matches each agent's projects by folder, and keeps every merge made on an agent's own page. These were merged here, from a project's ⋯ menu, for what the folders did not match."
                 : $"{meta.Label} keys projects by working directory, so renaming or moving a folder starts a new project and splits its history. These directories are stitched back together by a merge - set from a project's ⋯ menu, or in {Config.ProjectsHint(meta)}."));
-            head.Children.Add(merged);
-        }
+        page.Children.Add(Parts.SubpageHead(BackTo, () => ctx.Navigate(Back), project.Name, project.Cwd ?? project.Id,
+            ProjectLogoView.Create(project.Name, ctx.Logos.PathFor(meta.Id, project.Name), OnyxTopBar.ControlSize), menu, pill, merged));
 
         var headline = new StackPanel();
-        headline.Children.Add(head);
         headline.Children.Add(Parts.HeadlineGrid(meta, combined.CostUsd,
             [Parts.HeadlineMeta($"{share:0.0}% of all spend · {Format.Usd(avgPerDay)} avg / active day")],
             (Format.Tokens(combined.TotalTokens), $"{Format.Count(combined.Messages)} {meta.MessageNoun} · {Format.Count(project.Sessions.Count)} sessions"),
             (Format.Duration(combined.RuntimeSeconds), $"across {Format.Count(activeDays)} active days"),
             combined, project.Agents is { } agents ? Parts.AgentSplit(agents) : null));
         var headlineCard = Ui.Card(headline, new Thickness(44, 40, 44, 40));
-        headlineCard.Margin = new Thickness(0, 16, 0, 22);
+        headlineCard.Margin = new Thickness(0, 0, 0, 22);
         Ui.Rise(headlineCard);
         page.Children.Add(headlineCard);
 

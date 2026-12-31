@@ -986,7 +986,7 @@ public sealed partial class MainWindow : Window
             }
         }
         var kind = Enum.TryParse<PageKind>(parts[1], true, out var k) ? k : PageKind.Overview;
-        var project = kind == PageKind.Project && parts.Length > 2 ? parts[2] : null;
+        var project = kind == PageKind.Project && parts.Length > 2 || kind == PageKind.Activity && parts.Length > 3 && parts[2] != "tokens" ? parts[2] : null;
         var scroll = double.TryParse(parts[^1], out var s) ? s : 0;
         if (parts.Contains("tokens")) SetMeasure(true);
         Navigate(new Route(kind, project));

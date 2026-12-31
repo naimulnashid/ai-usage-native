@@ -478,7 +478,7 @@ public static class Ui
         }
     }
 
-    /// <summary>A text link in the accent colour, like "← All projects".</summary>
+    /// <summary>A text link in the accent colour, like "Go to Model prices ↓".</summary>
     public static HyperlinkButton Link(string text, Action onClick, double size = 14.5, Brush? brush = null)
     {
         var link = new HyperlinkButton

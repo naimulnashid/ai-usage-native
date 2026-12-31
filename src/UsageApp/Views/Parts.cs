@@ -14,6 +14,86 @@ namespace UsageApp.Views;
 /// <summary>Pieces more than one page draws.</summary>
 public static class Parts
 {
+    /// <summary>
+    /// A page under another one, headed in one row so its figures start high
+    /// (rulebook: ui, "Navigation" 11): back, mark, name, the line about it,
+    /// and the menu at the right end.
+    /// </summary>
+    /// <param name="badge">Right after the name: "Hidden".</param>
+    /// <param name="info">Right after the line: what a merged project includes.</param>
+    /// <remarks>
+    /// Out of room, the line gives way first, then the name; each ends in an
+    /// ellipsis and shows itself whole on hover. The name's column is Auto,
+    /// which measures it at infinite width, so its limit is set from the row.
+    /// </remarks>
+    public static Grid SubpageHead(string backTo, Action goBack, string title, string? sub = null, FrameworkElement? mark = null,
+        FrameworkElement? menu = null, FrameworkElement? badge = null, FrameworkElement? info = null)
+    {
+        var row = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 24) };
+        void Add(FrameworkElement? part, GridLength width)
+        {
+            if (part is null) return;
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            Grid.SetColumn(part, row.ColumnDefinitions.Count - 1);
+            row.Children.Add(part);
+        }
+        static TextBlock Whole(TextBlock text)
+        {
+            text.IsTextTrimmedChanged += (_, _) => ToolTipService.SetToolTip(text, text.IsTextTrimmed ? Ui.TipContent(text.Text) : null);
+            return text;
+        }
+        var h1 = Whole(Ui.Text(title, TextStyle.H1, 600, spacing: -0.02));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        h1.VerticalAlignment = VerticalAlignment.Center;
+        // On the name's baseline rather than its middle.
+        var line = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 13, 0, 0) };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.Children.Add(Whole(Ui.Text(sub ?? "", TextStyle.Small, 400, OnyxTheme.TextDimBrush)));
+        if (info is not null)
+        {
+            Grid.SetColumn(info, 1);
+            line.Children.Add(info);
+        }
+        Add(BackButton(backTo, goBack), GridLength.Auto);
+        Add(mark, GridLength.Auto);
+        Add(h1, GridLength.Auto);
+        Add(badge, GridLength.Auto);
+        Add(line, new GridLength(1, GridUnitType.Star));
+        Add(menu, GridLength.Auto);
+        row.SizeChanged += (_, e) =>
+        {
+            var others = row.Children.Where(c => c != h1 && c != line).Sum(c => c.DesiredSize.Width);
+            var gaps = row.ColumnSpacing * (row.ColumnDefinitions.Count - 1);
+            h1.MaxWidth = Math.Max(80, e.NewSize.Width - others - gaps - (sub is null ? 0 : 120));
+        };
+        return row;
+    }
+
+    /// <summary>
+    /// An icon button on the page, the size of the top bar's. Filled like the
+    /// cards, since a bare outline all but vanishes on the light page. Not the
+    /// top bar's own button refilled: replacing its hover brushes crashed.
+    /// </summary>
+    public static Button PageButton(string glyph, string name)
+    {
+        var button = Ui.Button(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = OnyxTheme.TextBrush }, padding: new Thickness(0));
+        button.Width = button.Height = OnyxTopBar.ControlSize;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+        ToolTipService.SetToolTip(button, name);
+        return button;
+    }
+
+    /// <summary>The arrow back to the page above; where it goes is its tooltip.</summary>
+    public static Button BackButton(string to, Action go)
+    {
+        var button = PageButton("\uE72B", $"Back to {to}");
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Click += (_, _) => go();
+        return button;
+    }
+
     public const string RuntimeTip =
         "Runtime = the sum of gaps between consecutive messages in a session, excluding any gap longer than the idle cutoff (maxIdleGapMinutes in settings.json, 30 minutes by default). It measures active session time, not inference time, so it includes your own reading and typing and drops long idle stretches.";
 
