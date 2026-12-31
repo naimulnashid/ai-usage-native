@@ -37,7 +37,6 @@ public sealed partial class MainWindow : Window
 
     private readonly Border _rail = new();
     private OnyxSidebar _side = null!;
-    private readonly TextBlock _railBrand = Ui.Text("AI Usage", TextStyle.Body, 600, spacing: -0.01, selectable: false);
     private readonly TextBlock _railGroup = Ui.NoSelect(Ui.Caps("Agent"));
     private readonly Dictionary<ProviderId, (Button Button, TextBlock Label)> _railItems = [];
     private readonly TextBlock _heading = Ui.Text("", TextStyle.Body, 640, spacing: -0.015);
@@ -359,31 +358,14 @@ public sealed partial class MainWindow : Window
         _side = new OnyxSidebar(_rail, _scroller, _frame, _settings.RailCollapsed);
         var stack = new StackPanel { Spacing = 4 };
 
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Padding = new Thickness(1.5, 0, 4, 18) };
-        var burger = new Button
-        {
-            Width = 38,
-            Height = 38,
-            Padding = new Thickness(0),
-            Background = OnyxTheme.TransparentBrush,
-            BorderBrush = OnyxTheme.TransparentBrush,
-            CornerRadius = new CornerRadius(Ui.RadiusSmall),
-            Content = new FontIcon { Glyph = "", FontSize = 16, Foreground = OnyxTheme.TextDimBrush },
-        };
-        OnyxCursor.Hand(burger);
-        burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
-        burger.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
-        burger.Click += (_, _) =>
+        var icon = new Image { Width = 24, Height = 24 };
+        icon.Loaded += async (_, _) => icon.Source ??= await ImageLoader.LoadAsync(AgentMark.FileOf(ProviderId.Combined), 24, icon.XamlRoot?.RasterizationScale ?? 1);
+        var top = _side.Head("AI Usage", icon, () =>
         {
             _settings.RailCollapsed = !_settings.RailCollapsed;
             _settings.Save();
             _side.Fold(_settings.RailCollapsed);
-            UpdateBurgerLabel(burger);
-        };
-        UpdateBurgerLabel(burger);
-        top.Children.Add(burger);
-        _railBrand.VerticalAlignment = VerticalAlignment.Center;
-        top.Children.Add(_side.Words(_railBrand));
+        });
 
         // In one block with its margins inside, so nothing below jumps when the heading goes.
         _railGroup.Margin = new Thickness(8.5, 4, 8.5, 8);
@@ -430,15 +412,8 @@ public sealed partial class MainWindow : Window
         _rail.Background = OnyxTheme.SurfaceBrush;
         _rail.BorderBrush = OnyxTheme.BorderBrush;
         _rail.BorderThickness = new Thickness(0, 1, 1, 0);
-        _rail.Padding = new Thickness(10, 18, 10, 14);
+        _rail.Padding = new Thickness(10, 11, 10, 14);
         return _rail;
-    }
-
-    private void UpdateBurgerLabel(Button burger)
-    {
-        var label = _settings.RailCollapsed ? "Expand sidebar" : "Collapse sidebar";
-        ToolTipService.SetToolTip(burger, label);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(burger, label);
     }
 
     private readonly Grid _frame = new() { HorizontalAlignment = HorizontalAlignment.Left };

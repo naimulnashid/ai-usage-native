@@ -3,6 +3,11 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.28.2 - 2026-12-31
+
+- **The sidebar shows the app's icon beside its name**, next to the menu button, which is now level with
+  the top bar.
+
 ## 0.28.1 - 2026-12-30
 
 - **Pointing at a bar shows it.** The band behind a hovered bar could hardly be seen, above all in the

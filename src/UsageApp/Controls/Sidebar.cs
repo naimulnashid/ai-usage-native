@@ -1,5 +1,6 @@
 using System.Numerics;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
@@ -9,7 +10,7 @@ using UsageApp.Theme;
 namespace UsageApp.Controls;
 
 /// <summary>
-/// A sidebar's width and how it folds to its icons and back (rulebook:
+/// A sidebar's head, its width and how it folds to its icons and back (rulebook:
 /// components, "Sidebar"). The app builds the bar and its rows; this moves them.
 /// </summary>
 /// <remarks>
@@ -38,6 +39,9 @@ public sealed class OnyxSidebar
     private readonly Panel _frame;
     private readonly List<FrameworkElement> _words = [];
     private readonly List<FrameworkElement> _marks = [];
+    // The head's icon and name, and the hamburger: built once, where the rows are built again.
+    private FrameworkElement? _brand;
+    private Button? _burger;
     private Storyboard? _story;
     // Where the page's cards start and how wide they are, at each end of the move. Inside the gutters,
     // which would stretch too and nudge the cards' far edge.
@@ -67,6 +71,54 @@ public sealed class OnyxSidebar
 
     private double Target => Folded ? OnyxMetrics.SideWCollapsed : OnyxMetrics.SideW;
 
+    /// <summary>
+    /// The top of the bar: the hamburger, then the app's icon and name, which leave when it folds
+    /// (owner, 2026-12-31). For a bar padded by 10 at its sides, which centres the hamburger folded, and by
+    /// 12 at its top, which lines it up with the top bar beside it.
+    /// </summary>
+    /// <param name="icon">The app's own icon, 24 square.</param>
+    /// <param name="toggle">The hamburger was pressed. The app keeps the choice and calls <see cref="Fold"/>.</param>
+    public FrameworkElement Head(string name, FrameworkElement icon, Action toggle)
+    {
+        _burger = new Button
+        {
+            Width = 38,
+            Height = 38,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
+            BorderThickness = new Thickness(1),
+            Background = OnyxTheme.TransparentBrush,
+            BorderBrush = OnyxTheme.TransparentBrush,
+            Content = new FontIcon { Glyph = "\uE700", FontSize = 16, Foreground = OnyxTheme.TextDimBrush },
+        };
+        _burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+        _burger.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
+        _burger.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
+        _burger.Click += (_, _) => toggle();
+        LabelBurger();
+
+        var title = OnyxText.Of(name, TextStyle.Body, OnyxTheme.TextBrush, 600, selectable: false);
+        title.CharacterSpacing = -20;
+        title.VerticalAlignment = VerticalAlignment.Center;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        _brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { icon, title } };
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Margin = new Thickness(1.5, 0, 0, 18),
+            Children = { OnyxCursor.Hand(_burger), Words(_brand) },
+        };
+    }
+
+    private void LabelBurger()
+    {
+        if (_burger is null) return;
+        var label = Folded ? "Expand sidebar" : "Collapse sidebar";
+        ToolTipService.SetToolTip(_burger, label);
+        AutomationProperties.SetName(_burger, label);
+    }
+
     /// <summary>Something shown only while the bar is open: a row's name, a heading.</summary>
     public T Words<T>(T element) where T : FrameworkElement
     {
@@ -83,10 +135,10 @@ public sealed class OnyxSidebar
         return element;
     }
 
-    /// <summary>Forgets the rows, before the app builds them again.</summary>
+    /// <summary>Forgets the rows, before the app builds them again. The head stays.</summary>
     public void Clear()
     {
-        _words.Clear();
+        _words.RemoveAll(w => w != _brand);
         _marks.Clear();
     }
 
@@ -101,6 +153,7 @@ public sealed class OnyxSidebar
         _story?.Stop();
         _story = null;
         Folded = folded;
+        LabelBurger();
 
         if (!animate || !OnyxMotion.Enabled || width <= 0 || _bar.Visibility != Visibility.Visible)
         {
