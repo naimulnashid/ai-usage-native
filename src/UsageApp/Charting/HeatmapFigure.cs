@@ -71,7 +71,7 @@ public static class HeatmapFigure
         return root;
     }
 
-    /// <summary>The expanded page: every block from the earliest day, oldest first, on one scale.</summary>
+    /// <summary>The expanded page: full blocks back to the earliest day, oldest first, on one scale.</summary>
     public static StackPanel Expanded(UsageReport report, IReadOnlyList<DailyEntry> daily, string since, bool tokens = false)
     {
         var today = Today(report);

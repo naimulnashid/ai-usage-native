@@ -3,6 +3,11 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.28.3 - 2026-12-31
+
+- **The full-history heat map is always full width.** Its last six months end today, as on the Overview,
+  and the days before your first are empty squares. The newest weeks used to sit alone in a mostly empty map.
+
 ## 0.28.2 - 2026-12-31
 
 - **The sidebar shows the app's icon beside its name**, next to the menu button, which is now level with
