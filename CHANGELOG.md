@@ -3,6 +3,10 @@
 What changed in each release that you can see or use. Earlier releases are
 described on the [releases page](https://github.com/naimulnashid/ai-usage-native/releases).
 
+## 0.28.5 - 2026-12-31
+
+- **The text beside a project's "Hidden" mark is level with it.**
+
 ## 0.28.4 - 2026-12-31
 
 - **A project's page starts with its figures.** The way back, the project's logo, name and folder, and the

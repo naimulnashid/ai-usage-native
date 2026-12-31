@@ -45,8 +45,8 @@ public static class Parts
         var h1 = Whole(Ui.Text(title, TextStyle.H1, 600, spacing: -0.02));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         h1.VerticalAlignment = VerticalAlignment.Center;
-        // On the name's baseline rather than its middle.
-        var line = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 13, 0, 0) };
+        // Beside a badge it is centred with it; beside the name alone, on the name's baseline.
+        var line = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(badge is null ? 4 : 0, badge is null ? 13 : 0, 0, 0) };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.Children.Add(Whole(Ui.Text(sub ?? "", TextStyle.Small, 400, OnyxTheme.TextDimBrush)));
