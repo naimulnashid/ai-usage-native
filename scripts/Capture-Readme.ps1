@@ -38,7 +38,7 @@ $pages = [ordered]@{
   'overview-codex'  = 'codex,overview,0'
   'overview-antigravity' = 'antigravity,overview,0'
   'overview-combined' = 'combined,overview,0'
-  'project-claude'  = 'claude,project,C--Users-you-Projects-Recipe-Box,0'
+  'project-claude'  = 'claude,project,C--Users-you-Projects-Bird-Log,0'
   'activity-claude' = 'claude,activity,0'
 }
 & (Join-Path $PSScriptRoot 'Capture-Views.ps1') -Views ($pages.GetEnumerator() | ForEach-Object { "readme-$($_.Key)=$($_.Value)" }) -FullPage $Width -WaitSeconds 8
