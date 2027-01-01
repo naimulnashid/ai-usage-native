@@ -49,11 +49,19 @@ internal static class DemoData
     private static string Uuid() => $"{Hex(8)}-{Hex(4)}-{Hex(4)}-{Hex(4)}-{Hex(12)}";
 
     private const string Home = @"C:\Users\you\Projects";
-    private const int Days = 54;
+    /// <summary>More than the heat map's six months, so it is full.</summary>
+    private const int Days = 200;
+
+    /// <summary>Use grew: the oldest days are half as likely to have any.</summary>
+    private static bool Worked(int daysAgo, double chance) => Rand() < chance * (1 - 0.5 * daysAgo / Days);
+
+    /// <summary>A model newer than the price list, for the "unpriced" notice. On two days only, and not in the README's pictures.</summary>
+    private const string UnpricedModel = "gpt-6-preview";
 
     // Obviously fictional, on purpose.
     private static readonly (string Name, int Weight)[] ClaudeProjects =
-        [("Recipe Box", 34), ("Weather Widget", 22), ("Invoice Tool", 18), ("Bird Log", 12), ("Chess Clock", 8), ("Tide Table", 6)];
+        [("Recipe Box", 34), ("Weather Widget", 22), ("Invoice Tool", 18), ("Bird Log", 12), ("Chess Clock", 8), ("Tide Table", 6),
+         ("Neighbourhood Tool Library Booking Assistant", 7)];
 
     private static readonly (string Name, int Weight)[] CodexProjects = [("Recipe Box", 62), ("Label Printer", 38)];
 
@@ -101,14 +109,14 @@ internal static class DemoData
         File.WriteAllText(file, string.Join("\n", lines.Select(l => l.ToJsonString())) + "\n");
     }
 
-    public static int Run(string target)
+    public static int Run(string target, bool unpriced = true)
     {
         target = Path.GetFullPath(target);
         if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
         Directory.CreateDirectory(target);
 
         var claude = WriteClaude(target);
-        var codex = WriteCodex(target);
+        var codex = WriteCodex(target, unpriced);
         // Written last, so the other agents' data stays what it was before Antigravity.
         var antigravity = WriteAntigravity(target);
         var logos = WriteLogos(target);
@@ -213,7 +221,7 @@ internal static class DemoData
         for (var daysAgo = Days; daysAgo >= 0; daysAgo--)
         {
             var dow = DateTimeOffset.FromUnixTimeMilliseconds(DayStart(daysAgo)).UtcDateTime.DayOfWeek;
-            var busy = dow is DayOfWeek.Sunday or DayOfWeek.Saturday ? Rand() < 0.35 : Rand() < 0.88;
+            var busy = dow is DayOfWeek.Sunday or DayOfWeek.Saturday ? Worked(daysAgo, 0.35) : Worked(daysAgo, 0.88);
             if (!busy) continue;
 
             foreach (var (name, weight) in ClaudeProjects)
@@ -266,7 +274,7 @@ internal static class DemoData
         return (files, sessions);
     }
 
-    private static (int Files, int Threads) WriteCodex(string root)
+    private static (int Files, int Threads) WriteCodex(string root, bool unpriced)
     {
         var home = Path.Combine(root, "codex");
         var sessionsRoot = Path.Combine(home, "sessions");
@@ -277,7 +285,7 @@ internal static class DemoData
 
         for (var daysAgo = Days; daysAgo >= 0; daysAgo--)
         {
-            if (Rand() < 0.45) continue;
+            if (!Worked(daysAgo, 0.55)) continue;
 
             foreach (var (name, weight) in CodexProjects)
             {
@@ -353,7 +361,7 @@ internal static class DemoData
                     files++;
                 }
 
-                Write(threadId, "gpt-5.6-sol", null, Int(6, 40));
+                Write(threadId, unpriced && daysAgo is > 1 and < 6 ? UnpricedModel : "gpt-5.6-sol", null, Int(6, 40));
                 // Trap 4: guardian auto-reviews, their own files and model band.
                 var reviews = Int(0, 3);
                 for (var r = 0; r < reviews; r++) Write(Uuid(), "codex-auto-review", threadId, Int(2, 9));
@@ -378,7 +386,7 @@ internal static class DemoData
 
         for (var daysAgo = Days - 1; daysAgo >= 0; daysAgo--)
         {
-            if (Rand() < 0.45) continue;
+            if (!Worked(daysAgo, 0.55)) continue;
             foreach (var (name, weight) in AntigravityProjects)
             {
                 if (Rand() * 100 > weight) continue;

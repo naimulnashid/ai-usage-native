@@ -17,7 +17,7 @@ switch (command)
     case "parse":
         return Parse(args.Skip(1).ToArray());
     case "demo-data":
-        return DemoData.Run(args.Skip(1).FirstOrDefault() ?? "demo-data");
+        return DemoData.Run(args.Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "demo-data", unpriced: !args.Contains("--all-priced"));
     default:
         Console.WriteLine("""
             aiusage parse <claude|codex|antigravity> [--no-archive] [--json <file>]
@@ -25,7 +25,7 @@ switch (command)
                 watching after a parser change. By default the result is folded
                 into the app's archive, exactly as the app does.
 
-            aiusage demo-data [dir]
+            aiusage demo-data [dir] [--all-priced]
                 Writes synthetic transcripts for every agent (default ./demo-data)
                 and prints how to point the app at them.
             """);

@@ -26,7 +26,7 @@ if ($LASTEXITCODE) { throw 'Build failed.' }
 # Fresh demo data, including a fresh demo archive: an old one would keep days
 # from a previous run next to the new ones.
 Remove-Item -Recurse -Force (Join-Path $root 'demo-data') -ErrorAction SilentlyContinue
-dotnet run --project (Join-Path $root 'src\UsageCli') -- demo-data | Out-Null
+dotnet run --project (Join-Path $root 'src\UsageCli') -- demo-data --all-priced | Out-Null
 if ($LASTEXITCODE) { throw 'demo-data failed.' }
 
 # The README shows the first four, each in both themes; the project site
