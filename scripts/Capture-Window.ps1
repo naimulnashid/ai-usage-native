@@ -86,6 +86,15 @@ public static class WindowCapture {
   public static string Size(IntPtr h) { RECT r; GetWindowRect(h, out r); return (r.R - r.L) + "x" + (r.B - r.T); }
 
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("wtsapi32.dll")] static extern bool WTSQuerySessionInformationW(IntPtr server, int session, int kind, out IntPtr buffer, out int bytes);
+  [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr buffer);
+  // WTSSessionInfoEx, whose SessionFlags are at byte 16. Only 0 means locked.
+  public static bool Locked() {
+    IntPtr b; int n;
+    if (!WTSQuerySessionInformationW(IntPtr.Zero, -1, 25, out b, out n)) return false;
+    try { return n >= 20 && Marshal.ReadInt32(b, 16) == 0; } finally { WTSFreeMemory(b); }
+  }
+
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -133,6 +142,11 @@ public static class WindowCapture {
 # rectangle comes back in logical pixels and the capture is cropped. -4 is
 # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2. -Width/-Height are then physical.
 [void][WindowCapture]::SetProcessDpiAwarenessContext([IntPtr]::new(-4))
+
+# Windows stops drawing windows while the PC is locked: the picture has the right
+# size and is blank or cut off. So it is checked before the start and around the save.
+$locked = 'The PC is locked, and Windows draws no window then. Capture again once it is unlocked.'
+if ([WindowCapture]::Locked()) { throw $locked }
 
 $proc = $null
 if ($Exe) {
@@ -204,7 +218,9 @@ if ([WindowCapture]::IsIconic($h)) {
 $full = [System.IO.Path]::GetFullPath($Out)
 New-Item -ItemType Directory -Force (Split-Path $full) | Out-Null
 try {
+  if ([WindowCapture]::Locked()) { throw $locked }
   [WindowCapture]::Save($h, $full)
+  if ([WindowCapture]::Locked()) { Remove-Item $full; throw $locked }
   Write-Output "Saved $full (PID $($proc.Id))"
 } finally {
   # Closed even when the capture fails: a window left open would take the
